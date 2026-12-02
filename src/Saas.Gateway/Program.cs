@@ -42,6 +42,7 @@ catch (InvalidOperationException)
     throw;
 }
 
+app.UseMiddleware<GatewayTraceContext>();
 app.UseMiddleware<GatewayRequestLog>();
 app.UseGatewayProblems();
 app.UseRouting();
