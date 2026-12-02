@@ -8,6 +8,8 @@ namespace Saas.Gateway.Errors;
 
 public static class GatewayProblems
 {
+    internal static readonly object UnexpectedFailureKey = new();
+
     public static void UseGatewayProblems(this WebApplication app)
     {
         app.UseExceptionHandler(error => error.Run(async context =>
@@ -16,7 +18,10 @@ public static class GatewayProblems
             if (failure is BadHttpRequestException badRequest)
                 context.Response.StatusCode = badRequest.StatusCode;
             else
+            {
+                context.Items[UnexpectedFailureKey] = true;
                 context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            }
             await Write(context);
         }));
         app.UseStatusCodePages(context => Write(context.HttpContext));

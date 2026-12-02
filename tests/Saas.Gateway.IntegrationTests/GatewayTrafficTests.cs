@@ -42,6 +42,10 @@ public sealed class GatewayTrafficTests : IAsyncLifetime
             {
                 authorization = context.Request.Headers.Authorization.ToString(),
                 version = context.Request.Headers["X-Expected-Tenant-Version"].ToString(),
+                traceparent = context.Request.Headers["traceparent"].ToString(),
+                traceMetadataLeaked = context.Request.Headers.Keys.Any(key => key.Equals("baggage", StringComparison.OrdinalIgnoreCase)
+                    || key.Equals("Correlation-Context", StringComparison.OrdinalIgnoreCase)
+                    || key.Equals("tracestate", StringComparison.OrdinalIgnoreCase)),
                 leaked = context.Request.Headers.Keys.Any(key => key.StartsWith("X-Internal-", StringComparison.OrdinalIgnoreCase)
                     || key.StartsWith("X-Forwarded-", StringComparison.OrdinalIgnoreCase)
                     || key.Equals("X-Tenant-Id", StringComparison.OrdinalIgnoreCase)
@@ -133,6 +137,52 @@ public sealed class GatewayTrafficTests : IAsyncLifetime
         Assert.Equal(allowed, response.Headers.Contains("Access-Control-Allow-Origin"));
         if (allowed) Assert.Equal(origin, response.Headers.GetValues("Access-Control-Allow-Origin").Single());
         Assert.Equal(0, Volatile.Read(ref _forwarded));
+    }
+
+    [Fact]
+    public async Task CorsActualResponse_UsesGatewayOrigin()
+    {
+        const string origin = "https://frontend.example.test";
+        using var factory = Configure(("Traffic:AllowedOrigins:0", origin));
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/probe/anonymous");
+        request.Headers.Add("Origin", origin);
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(origin, response.Headers.GetValues("Access-Control-Allow-Origin").Single());
+    }
+
+    [Fact]
+    public async Task TraceMetadata_IsFilteredAtProxyBoundary()
+    {
+        using var client = _factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/probe/anonymous");
+        const string traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+        request.Headers.TryAddWithoutValidation("traceparent", "00-" + traceId + "-00f067aa0ba902b7-01");
+        request.Headers.TryAddWithoutValidation("tracestate", "vendor=synthetic");
+        request.Headers.TryAddWithoutValidation("baggage", "synthetic=must-not-forward");
+        request.Headers.TryAddWithoutValidation("Correlation-Context", "synthetic=must-not-forward");
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.False(json.RootElement.GetProperty("traceMetadataLeaked").GetBoolean());
+        var forwarded = json.RootElement.GetProperty("traceparent").GetString();
+        Assert.True(System.Diagnostics.ActivityContext.TryParse(forwarded, null, out var parsed));
+        Assert.Equal(traceId, parsed.TraceId.ToString());
+    }
+
+    [Fact]
+    public async Task UnavailableDestination_ReturnsGatewayProblem()
+    {
+        await _upstream.StopAsync();
+        using var client = _factory.CreateClient();
+        using var response = await client.GetAsync("/probe/anonymous");
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("GATEWAY_BAD_GATEWAY", json.RootElement.GetProperty("code").GetString());
+        Assert.Equal(0, Volatile.Read(ref _forwarded));
+        using var health = await client.GetAsync("/health/live");
+        Assert.Equal(HttpStatusCode.OK, health.StatusCode);
     }
 
     [Fact]

@@ -26,12 +26,21 @@ builder.Services.AddGatewayTraffic();
 builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
     .AddConfigFilter<GatewayRouteFilter>()
-    .AddTransforms(GatewayResponseTransforms.Apply);
+    .AddTransforms(GatewayResponseTransforms.Apply)
+    .ConfigureHttpClient((_, handler) => handler.ActivityHeadersPropagator = new GatewayTracePropagator());
 
 var app = builder.Build();
 
-_ = app.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
-    .Get(JwtBearerDefaults.AuthenticationScheme);
+try
+{
+    _ = app.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+        .Get(JwtBearerDefaults.AuthenticationScheme);
+}
+catch (InvalidOperationException)
+{
+    app.Logger.LogCritical("Gateway startup rejected: {Code}", "GATEWAY_JWT_CONFIGURATION_INVALID");
+    throw;
+}
 
 app.UseMiddleware<GatewayRequestLog>();
 app.UseGatewayProblems();
