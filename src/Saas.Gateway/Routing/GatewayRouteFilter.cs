@@ -8,47 +8,18 @@ namespace Saas.Gateway.Routing;
 public sealed class GatewayRouteFilter(IHostEnvironment environment, IConfiguration configuration)
     : IProxyConfigFilter
 {
-    private static readonly Dictionary<string, (string Cluster, string Policy)> Allowed = new(StringComparer.Ordinal)
-    {
-        ["POST /v1/auth/login"] = ("identity", "anonymous"),
-        ["POST /v1/auth/platform/login"] = ("identity", "anonymous"),
-        ["POST /v1/auth/refresh"] = ("identity", "anonymous"),
-        ["POST /v1/auth/logout"] = ("identity", "anonymous"),
-        ["POST /v1/auth/change-password"] = ("identity", GatewayPolicies.Authenticated),
-        ["GET /v1/auth/me"] = ("identity", GatewayPolicies.Authenticated),
-        ["GET /v1/staff"] = ("identity", GatewayPolicies.ClinicAccount),
-        ["POST /v1/staff"] = ("identity", GatewayPolicies.ClinicAccount),
-        ["PUT /v1/staff/{accountId}/role"] = ("identity", GatewayPolicies.ClinicAccount),
-        ["PATCH /v1/staff/{accountId}/status"] = ("identity", GatewayPolicies.ClinicAccount),
-        ["PUT /v1/staff/{accountId}/links"] = ("identity", GatewayPolicies.ClinicAccount),
-        ["POST /v1/tenants"] = ("platform", GatewayPolicies.PlatformAdmin),
-        ["GET /v1/tenants"] = ("platform", GatewayPolicies.PlatformAdmin),
-        ["GET /v1/tenants/{tenantId}"] = ("platform", GatewayPolicies.PlatformAdmin),
-        ["PATCH /v1/tenants/{tenantId}"] = ("platform", GatewayPolicies.PlatformAdmin),
-        ["PUT /v1/tenants/{tenantId}/quota"] = ("platform", GatewayPolicies.PlatformAdmin),
-        ["POST /v1/tenants/{tenantId}/suspend"] = ("platform", GatewayPolicies.PlatformAdmin),
-        ["POST /v1/tenants/{tenantId}/reactivate"] = ("platform", GatewayPolicies.PlatformAdmin),
-        ["POST /v1/plans"] = ("platform", GatewayPolicies.PlatformAdmin),
-        ["GET /v1/plans"] = ("platform", GatewayPolicies.PlatformAdmin),
-        ["GET /v1/plans/{planId}"] = ("platform", GatewayPolicies.PlatformAdmin),
-        ["GET /v1/tenants/{tenantId}/subscription"] = ("platform", GatewayPolicies.PlatformAdmin),
-        ["PUT /v1/tenants/{tenantId}/subscription"] = ("platform", GatewayPolicies.PlatformAdmin)
-    };
-
     public ValueTask<RouteConfig> ConfigureRouteAsync(RouteConfig route, ClusterConfig? cluster,
         CancellationToken cancel)
     {
         cancel.ThrowIfCancellationRequested();
-        ValidateRoute(route);
-        bool anonymous = route.AuthorizationPolicy == "anonymous";
-        bool mutation = route.Match.Methods!.Any(method => method != "GET");
+        var profile = ValidateAndResolveProfile(route);
         return ValueTask.FromResult(route with
         {
             CorsPolicy = "GatewayFrontend",
-            RateLimiterPolicy = anonymous ? "session" : "identity",
+            RateLimiterPolicy = ResolveRateLimiterPolicy(profile),
             Timeout = null,
-            TimeoutPolicy = anonymous || !mutation ? "normal" : "mutation",
-            MaxRequestBodySize = anonymous ? 32 * 1024 : 1024 * 1024,
+            TimeoutPolicy = ResolveTimeoutPolicy(profile),
+            MaxRequestBodySize = ResolveMaxRequestBodySize(profile),
             Transforms =
             [
                 new Dictionary<string, string>
@@ -60,29 +31,65 @@ public sealed class GatewayRouteFilter(IHostEnvironment environment, IConfigurat
         });
     }
 
-    private void ValidateRoute(RouteConfig route)
+    private GatewayTrafficProfile ValidateAndResolveProfile(RouteConfig route)
     {
         if (route.Match.Methods is not { Count: > 0 } methods ||
             string.IsNullOrEmpty(route.Match.Path) || route.Transforms is { Count: > 0 })
         {
             throw new InvalidOperationException("Gateway route must declare exact methods, path and approved policy without custom transforms.");
         }
+
+        GatewayTrafficProfile? resolved = null;
         foreach (var method in methods)
         {
-            if (!IsAllowed(route, method))
+            if (!TryResolveProfile(route, method, out var profile))
                 throw new InvalidOperationException("Gateway route is not in the approved exposure catalog.");
+            resolved ??= profile;
         }
+        return resolved!.Value;
     }
 
-    private bool IsAllowed(RouteConfig route, string method)
+    private bool TryResolveProfile(RouteConfig route, string method, out GatewayTrafficProfile profile)
     {
-        if (environment.IsEnvironment("GatewayTests") && route.ClusterId == "test")
+        if (environment.IsEnvironment("GatewayTests") && route.ClusterId == "test" && IsTestRoute(route, method))
         {
-            return IsTestRoute(route, method);
+            profile = route.AuthorizationPolicy == "anonymous"
+                ? GatewayTrafficProfile.Session
+                : method == "GET" ? GatewayTrafficProfile.StandardRead : GatewayTrafficProfile.StandardMutation;
+            return true;
         }
-        return Allowed.TryGetValue($"{method} {route.Match.Path}", out var entry)
-            && route.ClusterId == entry.Cluster && route.AuthorizationPolicy == entry.Policy;
+
+        if (GatewayRouteCatalog.TryFind(method, route.Match.Path!, out var spec)
+            && route.ClusterId == spec!.ClusterId && route.AuthorizationPolicy == spec.Policy)
+        {
+            profile = spec.Profile;
+            return true;
+        }
+
+        profile = default;
+        return false;
     }
+
+    private static string ResolveRateLimiterPolicy(GatewayTrafficProfile profile) => profile switch
+    {
+        GatewayTrafficProfile.Session => "session",
+        GatewayTrafficProfile.DocumentUpload => "document-upload",
+        _ => "identity"
+    };
+
+    private static string ResolveTimeoutPolicy(GatewayTrafficProfile profile) => profile switch
+    {
+        GatewayTrafficProfile.StandardMutation => "mutation",
+        GatewayTrafficProfile.DocumentUpload or GatewayTrafficProfile.DocumentDownload => "document",
+        _ => "normal"
+    };
+
+    private long ResolveMaxRequestBodySize(GatewayTrafficProfile profile) => profile switch
+    {
+        GatewayTrafficProfile.Session => 32 * 1024,
+        GatewayTrafficProfile.DocumentUpload => configuration.GetValue("Traffic:DocumentUploadMaxBytes", 12L * 1024 * 1024),
+        _ => 1024 * 1024
+    };
 
     private static bool IsTestRoute(RouteConfig route, string method) =>
         (method is "GET" or "POST") && route.Match.Path is
@@ -98,16 +105,23 @@ public sealed class GatewayRouteFilter(IHostEnvironment environment, IConfigurat
         if (cluster.Destinations is not { Count: > 0 } destinations ||
             destinations.Values.Any(destination => !IsOrigin(destination.Address)))
             throw new InvalidOperationException("Gateway destinations must be explicit HTTP(S) origins.");
+
+        int idleSeconds = configuration.GetValue("Traffic:IdleSeconds", 20);
+        if (cluster.ClusterId == "documents")
+        {
+            idleSeconds = Math.Max(idleSeconds, configuration.GetValue("Traffic:DocumentIdleSeconds", 60));
+        }
+
         return ValueTask.FromResult(cluster with
         {
             HttpRequest = (cluster.HttpRequest ?? new ForwarderRequestConfig()) with
             {
-                ActivityTimeout = TimeSpan.FromSeconds(configuration.GetValue("Traffic:IdleSeconds", 20))
+                ActivityTimeout = TimeSpan.FromSeconds(idleSeconds)
             }
         });
     }
 
-    private static bool IsOrigin(string address) => Uri.TryCreate(address, UriKind.Absolute, out var uri)
+    internal static bool IsOrigin(string address) => Uri.TryCreate(address, UriKind.Absolute, out var uri)
         && uri.Scheme is ("http" or "https") && uri.AbsolutePath == "/" && uri.UserInfo.Length == 0
         && uri.Query.Length == 0 && uri.Fragment.Length == 0;
 }

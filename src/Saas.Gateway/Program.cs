@@ -23,6 +23,7 @@ builder.Logging.AddFilter("System.Net.Http", LogLevel.None);
 builder.Services.AddGatewayAuthentication();
 builder.Services.AddGatewayAuthorization();
 builder.Services.AddGatewayTraffic();
+builder.Services.AddSingleton<Yarp.ReverseProxy.Configuration.IProxyConfigProvider, GatewayUpstreamConfigProvider>();
 builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
     .AddConfigFilter<GatewayRouteFilter>()
