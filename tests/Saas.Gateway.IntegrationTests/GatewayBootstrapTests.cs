@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -7,12 +7,12 @@ using Xunit;
 namespace Saas.Gateway.IntegrationTests;
 
 public sealed class GatewayBootstrapTests
-    : IClassFixture<WebApplicationFactory<Program>>
+    : IClassFixture<GatewayTestFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly GatewayTestFactory _factory;
 
     public GatewayBootstrapTests(
-        WebApplicationFactory<Program> factory)
+        GatewayTestFactory factory)
     {
         _factory = factory;
     }
