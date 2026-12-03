@@ -37,16 +37,18 @@ public static class GatewayTraffic
             .WithOrigins(origins)
             .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
             .WithHeaders("Authorization", "Content-Type", "X-Expected-Tenant-Version", "Accept")
-            .WithExposedHeaders("X-Tenant-Version", "Location", "Retry-After", "WWW-Authenticate", "Content-Disposition"));
+            .WithExposedHeaders("X-Tenant-Version", "Location", "Retry-After", "WWW-Authenticate", "Content-Disposition", "ETag"));
     }
 
     private static void ConfigureRateLimiter(RateLimiterOptions options, IConfiguration config)
     {
         int session = Positive(config, "SessionPerMinute", 10);
         int identity = Positive(config, "IdentityPerMinute", 120);
+        int documentUpload = Positive(config, "DocumentUploadPerMinute", 10);
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
         options.AddPolicy<string>("session", context => Partition("ip:" + PeerIp(context), session));
         options.AddPolicy<string>("identity", context => Partition(IdentityKey(context), identity));
+        options.AddPolicy<string>("document-upload", context => Partition(IdentityKey(context), documentUpload));
         options.OnRejected = (context, _) =>
         {
             if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
@@ -60,9 +62,13 @@ public static class GatewayTraffic
     {
         int normal = Positive(config, "NormalSeconds", 15);
         int mutation = Positive(config, "MutationSeconds", 30);
+        int document = Positive(config, "DocumentSeconds", 60);
         _ = Positive(config, "IdleSeconds", 20);
+        _ = Positive(config, "DocumentIdleSeconds", 60);
+        _ = PositiveLong(config, "DocumentUploadMaxBytes", 12L * 1024 * 1024);
         options.AddPolicy("normal", TimeSpan.FromSeconds(normal));
         options.AddPolicy("mutation", TimeSpan.FromSeconds(mutation));
+        options.AddPolicy("document", TimeSpan.FromSeconds(document));
     }
 
     private static RateLimitPartition<string> Partition(string key, int limit) =>
@@ -84,6 +90,13 @@ public static class GatewayTraffic
     private static int Positive(IConfiguration config, string key, int fallback)
     {
         int value = config.GetValue("Traffic:" + key, fallback);
+        if (value <= 0) throw new InvalidOperationException("Traffic limits must be positive.");
+        return value;
+    }
+
+    private static long PositiveLong(IConfiguration config, string key, long fallback)
+    {
+        long value = config.GetValue("Traffic:" + key, fallback);
         if (value <= 0) throw new InvalidOperationException("Traffic limits must be positive.");
         return value;
     }
