@@ -15,14 +15,15 @@
 
 ---
 
-## 2. Resumen del catálogo público (94 rutas en 6 clústeres)
+## 2. Resumen del catálogo público (97 rutas en 7 clústeres)
 
 - **Identity (`identity`):** 11 rutas (4 anónimas `Session`, 2 `Authenticated`, 5 `ClinicAdmin`). Parámetros `{accountId:guid}`.
-- **Platform (`platform`):** 12 rutas (`PlatformAdmin`). Parámetros `{tenantId}` y `{planId}` sin `:guid` conforme a `saas-platform`.
+- **Platform (`platform`):** 13 rutas (`PlatformAdmin`). Parámetros `{tenantId}` y `{planId}` sin `:guid` conforme a `saas-platform`.
 - **Clinical (`clinical`):** 39 rutas. Todos los parámetros usan `:guid`.
 - **Agenda (`agenda`):** 12 rutas. Todos los parámetros usan `:guid`.
 - **Billing (`billing`):** 16 rutas. Todos los parámetros usan `:guid`.
 - **Documents (`documents`):** 4 rutas. Todos los parámetros usan `:guid`.
+- **Business Intelligence (`bi`):** 2 rutas (`PlatformAdmin` para dashboard global y `ClinicAdmin` para dashboard de clínica).
 
 ---
 
@@ -62,6 +63,7 @@ Todas requieren `PlatformAdmin` (`SUPER_ADMIN` sin `tenant_id`), `application/js
 | `platform-plans-get` | `GET` | `/v1/plans/{planId}` | `StandardRead` (15s) | `PlanAdminEndpoints.cs:18` | Compatible |
 | `platform-tenants-subscription-get` | `GET` | `/v1/tenants/{tenantId}/subscription` | `StandardRead` (15s) | `TenantSubscriptionEndpoints.cs:14` | Compatible |
 | `platform-tenants-subscription-update` | `PUT` | `/v1/tenants/{tenantId}/subscription` | `StandardMutation` (30s) | `TenantSubscriptionEndpoints.cs:15` | Compatible |
+| `platform-tenants-billing-applicability-update` | `PUT` | `/v1/tenants/{tenantId}/billing-applicability` | `StandardMutation` (30s) | `TenantAdminEndpoints.cs` | Compatible |
 
 ### 3.3 Clinical (`clinical`, SHA `68aa66a4`)
 
@@ -156,11 +158,18 @@ Todas son `application/json`, límite 1 MiB, rate limit `identity` (120/m), `Sta
 | `documents-upload` | `POST` | `/v1/documents` | `SpecialistOnly` | `DocumentUpload` | 12 MiB | 60s | `document-upload` (10/m) | `DocumentEndpoints.cs:58` | Restringido en perímetro vs código |
 | `documents-content-download` | `GET` | `/v1/documents/{documentId:guid}/content` | `ClinicalStaff` | `DocumentDownload` | 1 MiB | 60s | `identity` (120/m) | `DocumentEndpoints.cs:181` | Incompatible en downstream (`AUXILIAR` -> 403 en Documents) |
 
+### 3.7 Business Intelligence (`bi`)
+
+| RouteId | Método | Plantilla | Política | Perfil | Evidencia |
+|---|---|---|---|---|---|
+| `bi-platform-dashboard` | `GET` | `/v1/bi/platform/dashboard` | `PlatformAdmin` | `StandardRead` | `PlatformDashboardEndpoints.cs` |
+| `bi-clinic-dashboard` | `GET` | `/v1/bi/clinic/dashboard` | `ClinicAdmin` | `StandardRead` | `ClinicDashboardEndpoints.cs` |
+
 ---
 
-## 4. Operaciones excluidas y planificadas (102 implementadas + 2 planificadas)
+## 4. Operaciones excluidas (8 métricas internas + sondas + OpenAPI + gRPC)
 
-- **Implementadas públicas (94):** listadas en la sección 3.
+- **Implementadas públicas (97):** listadas en la sección 3.
 - **Implementadas internas excluidas (8 métricas/agregados BI + sondas `/health*` + OpenAPI/Scalar + gRPC):**
   - Platform: `GET /v1/bi/aggregates/tenants-by-state`, `GET /v1/bi/aggregates/contracted-capacity`.
   - Clinical: `GET /v1/metrics/clinic/encounters`.
@@ -168,4 +177,3 @@ Todas son `application/json`, límite 1 MiB, rate limit `identity` (120/m), `Sta
   - Billing: `GET /v1/metrics/clinic/payments`, `GET /v1/metrics/clinic/cuts`.
   - Documents: `GET /v1/metrics/platform/consumption`.
   - gRPC internos: Platform `8092`, Identity `8082`, Clinical `8093`, Agenda `8094`.
-- **Planificadas no implementadas (2):** `GET /v1/bi/platform/dashboard`, `GET /v1/bi/clinic/dashboard` (BI-01).

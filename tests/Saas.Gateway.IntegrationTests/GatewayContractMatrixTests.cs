@@ -24,7 +24,7 @@ public sealed class GatewayContractMatrixTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        foreach (var cluster in new[] { "identity", "platform", "clinical", "agenda", "billing", "documents" })
+        foreach (var cluster in new[] { "identity", "platform", "clinical", "agenda", "billing", "documents", "bi" })
         {
             var app = await StartUpstreamAsync(cluster);
             _upstreams.Add(app);
@@ -77,7 +77,7 @@ public sealed class GatewayContractMatrixTests : IAsyncLifetime
     [Fact]
     public void IndependentContractReference_MatchesCatalogOneToOne()
     {
-        Assert.Equal(94, GatewayContractExpectations.All.Count);
+        Assert.Equal(97, GatewayContractExpectations.All.Count);
         var expected = GatewayContractExpectations.All
             .Select(e => $"{e.Cluster}:{e.Method} {e.Template}")
             .OrderBy(x => x, StringComparer.Ordinal)
@@ -94,7 +94,7 @@ public sealed class GatewayContractMatrixTests : IAsyncLifetime
 
     [Theory]
     [MemberData(nameof(AllContractOperations))]
-    public async Task All94Operations_EnforceRolePerimeterAndPreserveContractVerbatim(ContractExpectation spec)
+    public async Task All97Operations_EnforceRolePerimeterAndPreserveContractVerbatim(ContractExpectation spec)
     {
         var resourceId = Guid.NewGuid();
         var path = spec.MaterializePath(resourceId);

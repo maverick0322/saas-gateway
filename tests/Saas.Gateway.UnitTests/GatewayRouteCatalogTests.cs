@@ -21,14 +21,14 @@ public sealed class GatewayRouteCatalogTests
     [Fact]
     public void Catalog_HasExpectedTotalsPerService()
     {
-        Assert.Equal(94, GatewayRouteCatalog.AllRoutes.Count);
+        Assert.Equal(97, GatewayRouteCatalog.AllRoutes.Count);
         Assert.Equal(11, GatewayRouteCatalog.GetRoutesForCluster("identity").Count());
-        Assert.Equal(12, GatewayRouteCatalog.GetRoutesForCluster("platform").Count());
+        Assert.Equal(13, GatewayRouteCatalog.GetRoutesForCluster("platform").Count());
         Assert.Equal(39, GatewayRouteCatalog.GetRoutesForCluster("clinical").Count());
         Assert.Equal(12, GatewayRouteCatalog.GetRoutesForCluster("agenda").Count());
         Assert.Equal(16, GatewayRouteCatalog.GetRoutesForCluster("billing").Count());
         Assert.Equal(4, GatewayRouteCatalog.GetRoutesForCluster("documents").Count());
-        Assert.Empty(GatewayRouteCatalog.GetRoutesForCluster("bi"));
+        Assert.Equal(2, GatewayRouteCatalog.GetRoutesForCluster("bi").Count());
     }
 
     [Fact]
@@ -63,8 +63,6 @@ public sealed class GatewayRouteCatalogTests
     [InlineData("GET", "/scalar/v1")]
     [InlineData("GET", "/v1/bi/aggregates/tenants-by-state")]
     [InlineData("GET", "/v1/bi/aggregates/contracted-capacity")]
-    [InlineData("GET", "/v1/bi/platform/dashboard")]
-    [InlineData("GET", "/v1/bi/clinic/dashboard")]
     [InlineData("GET", "/v1/metrics/clinic/encounters")]
     [InlineData("GET", "/v1/metrics/clinic/activity")]
     [InlineData("GET", "/v1/metrics/platform/activity")]
@@ -110,6 +108,14 @@ public sealed class GatewayRouteCatalogTests
 
         Assert.True(GatewayRouteCatalog.TryFind("GET", "/v1/encounters/{encounterId:guid}/notes", out var notes));
         Assert.Equal("clinical", notes!.ClusterId);
+
+        Assert.True(GatewayRouteCatalog.TryFind("GET", "/v1/bi/platform/dashboard", out var platformBi));
+        Assert.Equal("bi", platformBi!.ClusterId);
+        Assert.Equal(GatewayPolicies.PlatformAdmin, platformBi.Policy);
+
+        Assert.True(GatewayRouteCatalog.TryFind("GET", "/v1/bi/clinic/dashboard", out var clinicBi));
+        Assert.Equal("bi", clinicBi!.ClusterId);
+        Assert.Equal(GatewayPolicies.ClinicAdmin, clinicBi.Policy);
     }
 
     [Fact]

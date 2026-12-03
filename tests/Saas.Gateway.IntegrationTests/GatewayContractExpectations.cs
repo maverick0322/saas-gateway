@@ -72,6 +72,7 @@ public static class GatewayContractExpectations
         new("GET", "/v1/plans/{planId}", "platform", false, SuperAdminOnly),
         new("GET", "/v1/tenants/{tenantId}/subscription", "platform", false, SuperAdminOnly),
         new("PUT", "/v1/tenants/{tenantId}/subscription", "platform", false, SuperAdminOnly, null, "{\"planId\":\"p1\"}"),
+        new("PUT", "/v1/tenants/{tenantId}/billing-applicability", "platform", false, SuperAdminOnly, null, "{\"usesBilling\":true}"),
 
         // Clinical (39)
         new("POST", "/v1/patients", "clinical", false, ClinicRoles, null, "{\"fullName\":\"Paciente\"}"),
@@ -150,6 +151,10 @@ public static class GatewayContractExpectations
         new("GET", "/v1/documents", "documents", false, ClinicalStaff, "?patientId=11111111-1111-1111-1111-111111111111"),
         new("GET", "/v1/documents/{documentId:guid}", "documents", false, ClinicalStaff),
         new("POST", "/v1/documents", "documents", false, SpecialistOnly, null, "{\"synthetic\":\"multipart-or-json\"}"),
-        new("GET", "/v1/documents/{documentId:guid}/content", "documents", false, ClinicalStaff)
+        new("GET", "/v1/documents/{documentId:guid}/content", "documents", false, ClinicalStaff),
+
+        // Business Intelligence (2)
+        new("GET", "/v1/bi/platform/dashboard", "bi", false, SuperAdminOnly, "?fromDateGmt6=2026-11-01&toDateGmt6=2026-11-30"),
+        new("GET", "/v1/bi/clinic/dashboard", "bi", false, ClinicAdminOnly, "?fromDateGmt6=2026-11-01&toDateGmt6=2026-11-30")
     ];
 }
