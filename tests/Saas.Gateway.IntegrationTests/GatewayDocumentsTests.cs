@@ -16,6 +16,8 @@ public sealed class GatewayDocumentsTests : IAsyncLifetime
     private WebApplication _upstream = null!;
     private GatewayTestFactory _factory = null!;
     private int _forwarded;
+    private TaskCompletionSource? _cancelStarted;
+    private TaskCompletionSource? _cancelObserved;
 
     public async Task InitializeAsync()
     {
@@ -43,6 +45,19 @@ public sealed class GatewayDocumentsTests : IAsyncLifetime
         _upstream.MapGet("/v1/documents/{documentId:guid}/content", async Task<IResult> (HttpContext context) =>
         {
             Interlocked.Increment(ref _forwarded);
+            if (context.Request.Query.ContainsKey("waitCancel"))
+            {
+                _cancelStarted?.TrySetResult();
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(15), context.RequestAborted);
+                }
+                catch (OperationCanceledException)
+                {
+                    _cancelObserved?.TrySetResult();
+                    throw;
+                }
+            }
             if (context.Request.Query.ContainsKey("slow"))
             {
                 await Task.Delay(TimeSpan.FromSeconds(5), context.RequestAborted);
@@ -238,6 +253,71 @@ public sealed class GatewayDocumentsTests : IAsyncLifetime
 
         using var timeoutRes = await client.GetAsync($"/v1/documents/{Guid.NewGuid():D}/content?slow=1");
         Assert.Equal(HttpStatusCode.GatewayTimeout, timeoutRes.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MultipartUpload_AtExact10MiBFileLimit_Succeeds(bool chunked)
+    {
+        using var gateway = CreateKestrelGateway();
+        using var client = gateway.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _factory.MintToken("ESPECIALISTA"));
+
+        const int exactTenMiB = 10 * 1024 * 1024;
+        using var multipart = CreatePdfMultipart(exactTenMiB);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/documents") { Content = multipart };
+        if (chunked)
+        {
+            request.Headers.TransferEncodingChunked = true;
+        }
+
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(1, Volatile.Read(ref _forwarded));
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains($"\"size\":{exactTenMiB}", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ClientCancellation_DuringTransfer_PropagatesToUpstreamWithoutRetry()
+    {
+        _cancelStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _cancelObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        using var gateway = CreateKestrelGateway();
+        using var client = gateway.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _factory.MintToken("ESPECIALISTA"));
+
+        using var cts = new CancellationTokenSource();
+        var pending = client.GetAsync($"/v1/documents/{Guid.NewGuid():D}/content?waitCancel=1", cts.Token);
+
+        await _cancelStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await pending);
+        await _cancelObserved.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, Volatile.Read(ref _forwarded));
+    }
+
+    [Fact]
+    public async Task AuxiliaryRole_WhenDownstreamAuthorizesDownload_ReceivesPdfAndSecurityHeaders()
+    {
+        using var gateway = CreateKestrelGateway();
+        using var client = gateway.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _factory.MintToken("AUXILIAR"));
+
+        using var response = await client.GetAsync($"/v1/documents/{Guid.NewGuid():D}/content");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("inline", response.Content.Headers.ContentDisposition?.DispositionType);
+        Assert.True(response.Headers.CacheControl?.Private);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("\"synthetic-sha256\"", response.Headers.ETag?.Tag);
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        Assert.StartsWith("%PDF-1.4", Encoding.ASCII.GetString(bytes), StringComparison.Ordinal);
+        Assert.Equal(1, Volatile.Read(ref _forwarded));
     }
 
     public async Task DisposeAsync()

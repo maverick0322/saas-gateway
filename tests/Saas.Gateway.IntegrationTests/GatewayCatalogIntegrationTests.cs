@@ -287,6 +287,99 @@ public sealed class GatewayCatalogIntegrationTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
     }
 
+    [Theory]
+    [InlineData("Production", "ReverseProxy:Clusters:platform:Destinations:one:Address", "http://127.0.0.1:18080/")]
+    [InlineData("Production", "ReverseProxy:Routes:r1:ClusterId", "platform")]
+    [InlineData("Development", "ReverseProxy:Clusters:platform:Destinations:one:Address", "http://127.0.0.1:18080/")]
+    [InlineData("Development", "ReverseProxy:Routes:r1:Match:Path", "/v1/tenants")]
+    public void ResidualReverseProxyConfig_IsRejectedOutsideGatewayTests(string env, string key, string value)
+    {
+        using var factory = _factory.WithWebHostBuilder(b =>
+        {
+            b.UseEnvironment(env);
+            b.ConfigureAppConfiguration((_, cfg) =>
+                cfg.AddInMemoryCollection(new Dictionary<string, string?> { [key] = value }));
+        });
+
+        var failure = Assert.ThrowsAny<Exception>(() => { using var _ = factory.CreateClient(); });
+        Assert.Contains("Direct ReverseProxy configuration is forbidden", failure.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Development")]
+    public async Task NormalEnvironments_WithEmptyUpstreams_BootWithZeroRoutes(string env)
+    {
+        using var factory = _factory.WithWebHostBuilder(b => b.UseEnvironment(env));
+        using var client = factory.CreateClient();
+        using var res = await client.GetAsync("/v1/tenants");
+        Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
+    }
+
+    [Fact]
+    public void ConflictingClusterBetweenUpstreamsAndLegacyReverseProxy_IsRejectedInGatewayTests()
+    {
+        using var factory = _factory.WithWebHostBuilder(b =>
+            b.ConfigureAppConfiguration((_, cfg) =>
+                cfg.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Gateway:Upstreams:platform"] = _upstreamUrls["platform"],
+                    ["ReverseProxy:Clusters:platform:Destinations:one:Address"] = _upstreamUrls["platform"]
+                })));
+
+        var failure = Assert.ThrowsAny<Exception>(() => { using var _ = factory.CreateClient(); });
+        Assert.Contains("Conflicting cluster configuration", failure.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("GET", "/v1/patients/not-a-guid")]
+    [InlineData("GET", "/v1/clinical-records/admin")]
+    [InlineData("GET", "/v1/appointments/export")]
+    [InlineData("GET", "/v1/documents/list")]
+    [InlineData("GET", "/v1/documents/not-a-guid/content")]
+    [InlineData("PUT", "/v1/staff/me/role")]
+    [InlineData("PUT", "/v1/encounters/not-a-guid/charge-sheet")]
+    [InlineData("GET", "/v1/patients/..%2Finternal")]
+    [InlineData("GET", "/v1/clinical-notes/open%2Fextra")]
+    [InlineData("DELETE", "/v1/patients/11111111-1111-1111-1111-111111111111")]
+    public async Task NonGuidEncodedAndInvalidMethodPaths_AreNotForwarded(string method, string path)
+    {
+        using var factory = WithUpstreams("identity", "platform", "clinical", "agenda", "billing", "documents");
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _factory.MintToken("ESPECIALISTA"));
+
+        using var req = new HttpRequestMessage(new HttpMethod(method), path);
+        using var res = await client.SendAsync(req);
+        Assert.True(res.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed);
+        Assert.Empty(_hitCounts);
+    }
+
+    [Fact]
+    public async Task PlatformNonGuidPath_IsForwardedToOwnerForContractual400()
+    {
+        using var factory = WithUpstreams("platform");
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _factory.MintToken("SUPER_ADMIN", null));
+
+        using var res = await client.GetAsync("/v1/tenants/not-a-guid");
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal(1, _hitCounts.GetValueOrDefault("platform"));
+    }
+
+    [Theory]
+    [InlineData("/v1/clinical-notes/open/")]
+    [InlineData("/V1/CLINICAL-NOTES/OPEN")]
+    public async Task TrailingSlashAndCaseInsensitivePath_FollowAspNetCoreRoutingSemantics(string path)
+    {
+        using var factory = WithUpstreams("clinical");
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _factory.MintToken("ESPECIALISTA"));
+
+        using var res = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal(1, _hitCounts.GetValueOrDefault("clinical"));
+    }
+
     public async Task DisposeAsync()
     {
         _factory?.Dispose();

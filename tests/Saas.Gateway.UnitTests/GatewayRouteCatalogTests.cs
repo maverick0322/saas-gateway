@@ -105,10 +105,31 @@ public sealed class GatewayRouteCatalogTests
         Assert.Equal(GatewayPolicies.SpecialistOnly, upload!.Policy);
         Assert.Equal(GatewayTrafficProfile.DocumentUpload, upload.Profile);
 
-        Assert.True(GatewayRouteCatalog.TryFind("PUT", "/v1/encounters/{encounterId}/charge-sheet", out var chargeSheet));
+        Assert.True(GatewayRouteCatalog.TryFind("PUT", "/v1/encounters/{encounterId:guid}/charge-sheet", out var chargeSheet));
         Assert.Equal("billing", chargeSheet!.ClusterId);
 
-        Assert.True(GatewayRouteCatalog.TryFind("GET", "/v1/encounters/{encounterId}/notes", out var notes));
+        Assert.True(GatewayRouteCatalog.TryFind("GET", "/v1/encounters/{encounterId:guid}/notes", out var notes));
         Assert.Equal("clinical", notes!.ClusterId);
+    }
+
+    [Fact]
+    public void Catalog_PreservesExactGuidConstraintsPerOwnerContract()
+    {
+        var nonPlatformParameterized = GatewayRouteCatalog.AllRoutes
+            .Where(r => r.ClusterId != "platform" && r.Path.Contains('{', StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.All(nonPlatformParameterized, r =>
+        {
+            var segments = r.Path.Split('/').Where(s => s.StartsWith('{'));
+            Assert.All(segments, s => Assert.EndsWith(":guid}", s, StringComparison.Ordinal));
+        });
+
+        var platformParameterized = GatewayRouteCatalog.GetRoutesForCluster("platform")
+            .Where(r => r.Path.Contains('{', StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.All(platformParameterized, r =>
+            Assert.DoesNotContain(":guid}", r.Path, StringComparison.Ordinal));
     }
 }
