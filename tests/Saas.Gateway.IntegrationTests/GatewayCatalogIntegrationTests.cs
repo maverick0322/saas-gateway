@@ -20,7 +20,7 @@ public sealed class GatewayCatalogIntegrationTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        foreach (var cluster in new[] { "identity", "platform", "clinical", "agenda", "billing", "documents" })
+        foreach (var cluster in new[] { "identity", "platform", "clinical", "agenda", "billing", "documents", "bi" })
         {
             var app = await StartUpstreamAsync(cluster);
             _upstreams.Add(app);
@@ -94,9 +94,9 @@ public sealed class GatewayCatalogIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AllSixClusters_RouteCorrectlyAndStripUntrustedHeaders()
+    public async Task AllSevenClusters_RouteCorrectlyAndStripUntrustedHeaders()
     {
-        using var factory = WithUpstreams("identity", "platform", "clinical", "agenda", "billing", "documents");
+        using var factory = WithUpstreams("identity", "platform", "clinical", "agenda", "billing", "documents", "bi");
         using var client = factory.CreateClient();
 
         var id = Guid.NewGuid().ToString("D");
@@ -111,6 +111,10 @@ public sealed class GatewayCatalogIntegrationTests : IAsyncLifetime
             _factory.MintToken("ESPECIALISTA"), "billing", "{\"items\":[]}");
         await AssertForwarded(client, HttpMethod.Get, $"/v1/documents/{id}",
             _factory.MintToken("AUXILIAR"), "documents");
+        await AssertForwarded(client, HttpMethod.Get, "/v1/bi/platform/dashboard?fromDateGmt6=2026-11-01&toDateGmt6=2026-11-30",
+            _factory.MintToken("SUPER_ADMIN", null), "bi");
+        await AssertForwarded(client, HttpMethod.Get, "/v1/bi/clinic/dashboard?fromDateGmt6=2026-11-01&toDateGmt6=2026-11-30",
+            _factory.MintToken("ADMIN_CLINICA"), "bi");
     }
 
     private static async Task AssertForwarded(HttpClient client, HttpMethod method, string url, string? token,
@@ -191,8 +195,6 @@ public sealed class GatewayCatalogIntegrationTests : IAsyncLifetime
     [Theory]
     [InlineData("/v1/bi/aggregates/tenants-by-state")]
     [InlineData("/v1/bi/aggregates/contracted-capacity")]
-    [InlineData("/v1/bi/platform/dashboard")]
-    [InlineData("/v1/bi/clinic/dashboard")]
     [InlineData("/v1/metrics/clinic/encounters")]
     [InlineData("/v1/metrics/clinic/activity")]
     [InlineData("/v1/metrics/platform/activity")]
