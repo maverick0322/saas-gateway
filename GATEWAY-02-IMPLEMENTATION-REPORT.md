@@ -55,7 +55,10 @@ El dictamen es `PASS_WITH_CONDITIONS` debido exclusivamente a pendientes externo
 
 ## D. Catálogo resultante
 
-- **Operaciones HTTP verificadas en código:** 104 operacionales/BI + sondas `/health*` + OpenAPI condicional.
+> **Nota de rectificación (GATEWAY-02-FIX, H-06):** En el corte original (`60e66e6`), el inventario declaró 104 operaciones HTTP; la clasificación exacta corresponde a **102 operaciones implementadas** (94 públicas incorporadas + 8 métricas/agregados internos excluidos) y **2 operaciones BI planificadas** (`GET /v1/bi/platform/dashboard`, `GET /v1/bi/clinic/dashboard`), además de las sondas `/health*` y rutas OpenAPI/Scalar condicionales. Ver detalle actualizado en `GATEWAY-02-FIX-REPORT.md`.
+
+- **Operaciones HTTP implementadas verificadas en código:** 102 operacionales/BI (+ sondas `/health*` + OpenAPI condicional).
+- **Operaciones planificadas (BI-01):** 2.
 - **Operaciones públicas incorporadas al Gateway:** **94**
   - Anónimas (`anonymous`): **4** (`identity`: `login`, `platform/login`, `refresh`, `logout`).
   - Autenticadas transversales (`Authenticated`): **2** (`identity`: `me`, `change-password`).
@@ -93,8 +96,10 @@ El dictamen es `PASS_WITH_CONDITIONS` debido exclusivamente a pendientes externo
 
 ## G. Pruebas
 
+> **Nota de rectificación (GATEWAY-02-FIX, H-06):** En el corte original (`60e66e6`), el desglose estático correcto de las 68 pruebas nuevas era: `GatewayRouteCatalogTests` **21**, `GatewayCatalogIntegrationTests` **38** y `GatewayDocumentsTests` **9** (total nuevo **68**, total acumulado **127**). Los resultados posteriores a GATEWAY-02-FIX se documentan en `GATEWAY-02-FIX-REPORT.md`.
+
 - **Pruebas anteriores (GATEWAY-01):** 59 (5 unitarias + 54 de integración).
-- **Pruebas nuevas (GATEWAY-02):** 68 (21 unitarias + 47 de integración).
+- **Pruebas nuevas (GATEWAY-02 corte `60e66e6`):** 68 (21 unitarias + 47 de integración: 38 en `GatewayCatalogIntegrationTests` y 9 en `GatewayDocumentsTests`).
 - **Total final:** **127** (**26** unitarias + **101** de integración).
 - **Aprobadas:** 127 | **Fallidas:** 0 | **Omitidas:** 0.
 - **Pruebas anteriores modificadas:** 0 (las 59 pruebas de GATEWAY-01 permanecieron intactas).

@@ -24,5 +24,6 @@ Arquitectura modular ligera, stateless y multitenant.
 - [GATEWAY-02 Integration](docs/architecture/GATEWAY-02-INTEGRATION.md)
 - [GATEWAY-02 Route Catalog](docs/contracts/GATEWAY-02-ROUTE-CATALOG.md)
 - [GATEWAY-02 Implementation Report](GATEWAY-02-IMPLEMENTATION-REPORT.md)
+- [GATEWAY-02 Fix Report](GATEWAY-02-FIX-REPORT.md)
 
 Proyecto académico. Exclusivamente datos sintéticos.

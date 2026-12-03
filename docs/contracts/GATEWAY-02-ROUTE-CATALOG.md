@@ -1,34 +1,34 @@
 # GATEWAY-02 — Catálogo de Rutas y Matriz de Contratos HTTP
 
-## 1. Fuentes inspeccionadas (sólo lectura)
+## 1. Fuentes inspeccionadas (sólo lectura, actualizadas en GATEWAY-02-FIX)
 
-| Servicio | Rama | SHA verificado | Estado |
+| Servicio | Rama | SHA inspeccionado | Estado |
 |---|---|---|---|
-| `saas-identity` | `main` | `263cc4ca8304f98c644c50249be8f49755ebdcc3` | 11 HTTP públicas, gRPC 8082 |
+| `saas-identity` | `main` (`origin/main`) | `535407bf4df19d66bd7f6cb02a6e170ea68aec58` (base `263cc4ca`) | 11 HTTP públicas, gRPC 8082; añade `tenant_metadata`, `VerifyFull` Global DB, hardening SMTP/bootstrap |
 | `saas-platform` | `develop` | `0c44fcfe02d859f62335a5e34f33f640602872bf` | 12 HTTP públicas, 2 BI internos, gRPC 8092 |
 | `saas-clinical` | `develop` | `68aa66a49b1d5321ff6dc3b96b0331e39fcd7b78` | 39 HTTP públicas, 1 BI interno, gRPC 8093 |
-| `saas-agenda` | `main` | `6cf2b54cb7dbf66c11a7759ca538161823a15875` | 12 HTTP públicas, 2 BI internos, gRPC 8094 (stubs Platform/Clinical) |
-| `saas-billing` | `main` | `527d48a71a404ed408d76c491adad85055ea94a3` | 16 HTTP públicas, 2 BI internos (4 stubs locales) |
-| `saas-documents` | `main` | `86b283d077244a2cecddd3dbbcc6c8ef3b710a43` | 4 HTTP públicas, 1 BI interno (2 stubs locales, defecto AUXILIAR) |
-| `saas-business-intelligence` | `develop` | `6f8727c24d3ee9f748b8e1485bd8ac87409235b7` | Scaffolding BI-01 (0 rutas funcionales) |
-| `Vital` (Frontend) | `main` | `bfb09b4fa45cb175fee41efe317c775a40042594` | 4 clientes directos (`VITE_*_API_URL`) |
+| `saas-agenda` | `main` | `6cf2b54cb7dbf66c11a7759ca538161823a15875` | 12 HTTP públicas, 2 BI internos, gRPC 8094 (`Directory:Mode=Grpc` opcional; stubs Platform/Clinical) |
+| `saas-billing` | `main` (`origin/main`) | `58277fc8d76122657f50a9db405742ca5263b7c9` (base `527d48a7`) | 16 HTTP públicas, 2 BI internos; `GrpcBillingDirectoryAdapter` (`Directory:Mode=Grpc`) + 3 stubs locales (Platform/AccessControl/Clinical) |
+| `saas-documents` | `main` (`origin/main`) | `4d0adb59676adc6b8d69b78ee464e634ba3c5b20` (base `86b283d0`) | 4 HTTP públicas, 1 BI interno; `VerifyFull` + `tenant_metadata`, 2 stubs locales, conserva defecto `AUXILIAR` |
+| `saas-business-intelligence` | `develop` (local) | `6f8727c24d3ee9f748b8e1485bd8ac87409235b7` | Scaffolding BI-01 (0 rutas funcionales; `feature/bi-02-security-composition` en desarrollo) |
+| `Vital` (Frontend) | `main` | `bfb09b4fa45cb175fee41efe317c775a40042594` (remoto `0fc28a83`) | 4 clientes directos (`VITE_*_API_URL`); remoto añade `saas-prescription` |
 
 ---
 
 ## 2. Resumen del catálogo público (94 rutas en 6 clústeres)
 
-- **Identity (`identity`):** 11 rutas (4 anónimas `Session`, 2 `Authenticated`, 5 `ClinicAdmin`).
-- **Platform (`platform`):** 12 rutas (`PlatformAdmin`).
-- **Clinical (`clinical`):** 39 rutas (`ClinicAccount`, `ClinicAdminOrAuxiliary`, `ClinicAdmin`, `ClinicAdminOrSpecialist`, `ClinicalStaff`, `SpecialistOnly`).
-- **Agenda (`agenda`):** 12 rutas (`ClinicAccount`, `ClinicAdminOrAuxiliary`, `ClinicAdmin`, `ClinicAdminOrSpecialist`).
-- **Billing (`billing`):** 16 rutas (`ClinicAccount`, `ClinicAdminOrAuxiliary`, `SpecialistOnly`, `ClinicAdmin`).
-- **Documents (`documents`):** 4 rutas (`ClinicalStaff`, `SpecialistOnly`).
+- **Identity (`identity`):** 11 rutas (4 anónimas `Session`, 2 `Authenticated`, 5 `ClinicAdmin`). Parámetros `{accountId:guid}`.
+- **Platform (`platform`):** 12 rutas (`PlatformAdmin`). Parámetros `{tenantId}` y `{planId}` sin `:guid` conforme a `saas-platform`.
+- **Clinical (`clinical`):** 39 rutas. Todos los parámetros usan `:guid`.
+- **Agenda (`agenda`):** 12 rutas. Todos los parámetros usan `:guid`.
+- **Billing (`billing`):** 16 rutas. Todos los parámetros usan `:guid`.
+- **Documents (`documents`):** 4 rutas. Todos los parámetros usan `:guid`.
 
 ---
 
 ## 3. Matriz de rutas públicas incorporadas
 
-### 3.1 Identity (`identity`, SHA `263cc4ca`)
+### 3.1 Identity (`identity`)
 
 | RouteId | Método | Plantilla | Política | Perfil | Límite | Timeout | Rate Limit | Evidencia | Estado |
 |---|---|---|---|---|---|---|---|---|---|
@@ -40,9 +40,9 @@
 | `identity-auth-me` | `GET` | `/v1/auth/me` | `Authenticated` | `StandardRead` | 1 MiB | 15s | `identity` (120/m) | `AuthEndpoints.cs:159-182` | Compatible |
 | `identity-staff-list` | `GET` | `/v1/staff` | `ClinicAdmin` | `StandardRead` | 1 MiB | 15s | `identity` (120/m) | `StaffEndpoints.cs:44-66` | Compatible |
 | `identity-staff-create` | `POST` | `/v1/staff` | `ClinicAdmin` | `StandardMutation` | 1 MiB | 30s | `identity` (120/m) | `StaffEndpoints.cs:68-107` | Compatible |
-| `identity-staff-role-update` | `PUT` | `/v1/staff/{accountId}/role` | `ClinicAdmin` | `StandardMutation` | 1 MiB | 30s | `identity` (120/m) | `StaffEndpoints.cs:109-151` | Compatible |
-| `identity-staff-status-update` | `PATCH` | `/v1/staff/{accountId}/status` | `ClinicAdmin` | `StandardMutation` | 1 MiB | 30s | `identity` (120/m) | `StaffEndpoints.cs:153-182` | Compatible |
-| `identity-staff-links-update` | `PUT` | `/v1/staff/{accountId}/links` | `ClinicAdmin` | `StandardMutation` | 1 MiB | 30s | `identity` (120/m) | `StaffEndpoints.cs:184-217` | Compatible |
+| `identity-staff-role-update` | `PUT` | `/v1/staff/{accountId:guid}/role` | `ClinicAdmin` | `StandardMutation` | 1 MiB | 30s | `identity` (120/m) | `StaffEndpoints.cs:109-151` | Compatible |
+| `identity-staff-status-update` | `PATCH` | `/v1/staff/{accountId:guid}/status` | `ClinicAdmin` | `StandardMutation` | 1 MiB | 30s | `identity` (120/m) | `StaffEndpoints.cs:153-182` | Compatible |
+| `identity-staff-links-update` | `PUT` | `/v1/staff/{accountId:guid}/links` | `ClinicAdmin` | `StandardMutation` | 1 MiB | 30s | `identity` (120/m) | `StaffEndpoints.cs:184-217` | Compatible |
 
 ### 3.2 Platform (`platform`, SHA `0c44fcfe`)
 
@@ -72,101 +72,100 @@ Todas son `application/json`, límite 1 MiB, rate limit `identity` (120/m), `Sta
 | `clinical-patients-create` | `POST` | `/v1/patients` | `ClinicAccount` | `StandardMutation` | `PatientEndpoints.cs:20` |
 | `clinical-patients-search` | `POST` | `/v1/patients/search` | `ClinicAccount` | `StandardMutation` | `PatientEndpoints.cs:67` |
 | `clinical-patients-duplicate-check` | `POST` | `/v1/patients/duplicate-check` | `ClinicAccount` | `StandardMutation` | `PatientEndpoints.cs:109` |
-| `clinical-patients-get` | `GET` | `/v1/patients/{patientId}` | `ClinicAccount` | `StandardRead` | `PatientEndpoints.cs:156` |
-| `clinical-patients-update` | `PUT` | `/v1/patients/{patientId}` | `ClinicAdminOrAuxiliary` | `StandardMutation` | `PatientEndpoints.cs:187` |
-| `clinical-records-get` | `GET` | `/v1/clinical-records/{recordId}` | `ClinicAccount` | `StandardRead` | `ClinicalRecordEndpoints.cs:18` |
-| `clinical-records-primary-assign` | `POST` | `/v1/clinical-records/{recordId}/primary-assignment` | `ClinicAdminOrAuxiliary` | `StandardMutation` | `ClinicalRecordEndpoints.cs:52` |
-| `clinical-records-primary-reassign` | `PUT` | `/v1/clinical-records/{recordId}/primary-assignment` | `ClinicAdmin` | `StandardMutation` | `ClinicalRecordEndpoints.cs:83` |
-| `clinical-records-assignment-history` | `GET` | `/v1/clinical-records/{recordId}/assignment-history` | `ClinicAdminOrSpecialist` | `StandardRead` | `ClinicalRecordEndpoints.cs:116` |
-| `clinical-records-treating-list` | `GET` | `/v1/clinical-records/{recordId}/treating-specialists` | `ClinicAdmin` | `StandardRead` | `TreatingSpecialistEndpoints.cs:15` |
-| `clinical-records-treating-assign` | `POST` | `/v1/clinical-records/{recordId}/treating-specialists` | `ClinicAdmin` | `StandardMutation` | `TreatingSpecialistEndpoints.cs:37` |
-| `clinical-records-treating-end` | `POST` | `/v1/clinical-records/{recordId}/treating-specialists/{assignmentId}/end` | `ClinicAdmin` | `StandardMutation` | `TreatingSpecialistEndpoints.cs:67` |
-| `clinical-history-get` | `GET` | `/v1/clinical-records/{recordId}/history` | `ClinicalStaff` | `StandardRead` | `ClinicalHistoryEndpoints.cs:49` |
-| `clinical-history-blood-type-update` | `PUT` | `/v1/clinical-records/{recordId}/history/blood-type` | `ClinicalStaff` | `StandardMutation` | `ClinicalHistoryEndpoints.cs:67` |
-| `clinical-history-no-known-allergies-update` | `PUT` | `/v1/clinical-records/{recordId}/history/no-known-allergies` | `ClinicalStaff` | `StandardMutation` | `ClinicalHistoryEndpoints.cs:95` |
-| `clinical-history-allergies-create` | `POST` | `/v1/clinical-records/{recordId}/history/allergies` | `ClinicalStaff` | `StandardMutation` | `ClinicalHistoryEndpoints.cs:119` |
-| `clinical-history-medical-entries-create` | `POST` | `/v1/clinical-records/{recordId}/history/medical-entries` | `ClinicalStaff` | `StandardMutation` | `ClinicalHistoryEndpoints.cs:152` |
-| `clinical-history-allergies-correction` | `POST` | `/v1/clinical-records/{recordId}/history/allergies/{allergyId}/corrections` | `ClinicalStaff` | `StandardMutation` | `ClinicalHistoryEndpoints.cs:182` |
-| `clinical-history-medical-entries-correction` | `POST` | `/v1/clinical-records/{recordId}/history/medical-entries/{entryId}/corrections` | `ClinicalStaff` | `StandardMutation` | `ClinicalHistoryEndpoints.cs:217` |
-| `clinical-preparations-create` | `POST` | `/v1/clinical-records/{recordId}/preparations` | `ClinicalStaff` | `StandardMutation` | `PreparationEndpoints.cs:57` |
-| `clinical-preparations-list` | `GET` | `/v1/clinical-records/{recordId}/preparations` | `ClinicalStaff` | `StandardRead` | `PreparationEndpoints.cs:86` |
-| `clinical-preparations-get` | `GET` | `/v1/preparations/{preparationId}` | `ClinicalStaff` | `StandardRead` | `PreparationEndpoints.cs:115` |
-| `clinical-preparations-update` | `PUT` | `/v1/preparations/{preparationId}` | `ClinicalStaff` | `StandardMutation` | `PreparationEndpoints.cs:133` |
-| `clinical-preparations-review` | `POST` | `/v1/preparations/{preparationId}/review` | `SpecialistOnly` | `StandardMutation` | `PreparationEndpoints.cs:160` |
-| `clinical-preparations-addenda-create` | `POST` | `/v1/preparations/{preparationId}/addenda` | `SpecialistOnly` | `StandardMutation` | `PreparationEndpoints.cs:186` |
-| `clinical-encounters-create` | `POST` | `/v1/clinical-records/{recordId}/encounters` | `SpecialistOnly` | `StandardMutation` | `EncounterEndpoints.cs:23` |
-| `clinical-encounters-list` | `GET` | `/v1/clinical-records/{recordId}/encounters` | `SpecialistOnly` | `StandardRead` | `EncounterEndpoints.cs:55` |
-| `clinical-encounters-get` | `GET` | `/v1/encounters/{encounterId}` | `SpecialistOnly` | `StandardRead` | `EncounterEndpoints.cs:84` |
-| `clinical-encounters-finalize` | `POST` | `/v1/encounters/{encounterId}/finalize` | `SpecialistOnly` | `StandardMutation` | `EncounterEndpoints.cs:102` |
-| `clinical-notes-create` | `POST` | `/v1/encounters/{encounterId}/notes` | `SpecialistOnly` | `StandardMutation` | `ClinicalNoteEndpoints.cs:34` |
-| `clinical-notes-list` | `GET` | `/v1/encounters/{encounterId}/notes` | `SpecialistOnly` | `StandardRead` | `ClinicalNoteEndpoints.cs:65` |
+| `clinical-patients-get` | `GET` | `/v1/patients/{patientId:guid}` | `ClinicAccount` | `StandardRead` | `PatientEndpoints.cs:156` |
+| `clinical-patients-update` | `PUT` | `/v1/patients/{patientId:guid}` | `ClinicAdminOrAuxiliary` | `StandardMutation` | `PatientEndpoints.cs:187` |
+| `clinical-records-get` | `GET` | `/v1/clinical-records/{recordId:guid}` | `ClinicAccount` | `StandardRead` | `ClinicalRecordEndpoints.cs:18` |
+| `clinical-records-primary-assign` | `POST` | `/v1/clinical-records/{recordId:guid}/primary-assignment` | `ClinicAdminOrAuxiliary` | `StandardMutation` | `ClinicalRecordEndpoints.cs:52` |
+| `clinical-records-primary-reassign` | `PUT` | `/v1/clinical-records/{recordId:guid}/primary-assignment` | `ClinicAdmin` | `StandardMutation` | `ClinicalRecordEndpoints.cs:83` |
+| `clinical-records-assignment-history` | `GET` | `/v1/clinical-records/{recordId:guid}/assignment-history` | `ClinicAdminOrSpecialist` | `StandardRead` | `ClinicalRecordEndpoints.cs:116` |
+| `clinical-records-treating-list` | `GET` | `/v1/clinical-records/{recordId:guid}/treating-specialists` | `ClinicAdmin` | `StandardRead` | `TreatingSpecialistEndpoints.cs:15` |
+| `clinical-records-treating-assign` | `POST` | `/v1/clinical-records/{recordId:guid}/treating-specialists` | `ClinicAdmin` | `StandardMutation` | `TreatingSpecialistEndpoints.cs:37` |
+| `clinical-records-treating-end` | `POST` | `/v1/clinical-records/{recordId:guid}/treating-specialists/{assignmentId:guid}/end` | `ClinicAdmin` | `StandardMutation` | `TreatingSpecialistEndpoints.cs:67` |
+| `clinical-history-get` | `GET` | `/v1/clinical-records/{recordId:guid}/history` | `ClinicalStaff` | `StandardRead` | `ClinicalHistoryEndpoints.cs:49` |
+| `clinical-history-blood-type-update` | `PUT` | `/v1/clinical-records/{recordId:guid}/history/blood-type` | `ClinicalStaff` | `StandardMutation` | `ClinicalHistoryEndpoints.cs:67` |
+| `clinical-history-no-known-allergies-update` | `PUT` | `/v1/clinical-records/{recordId:guid}/history/no-known-allergies` | `ClinicalStaff` | `StandardMutation` | `ClinicalHistoryEndpoints.cs:95` |
+| `clinical-history-allergies-create` | `POST` | `/v1/clinical-records/{recordId:guid}/history/allergies` | `ClinicalStaff` | `StandardMutation` | `ClinicalHistoryEndpoints.cs:119` |
+| `clinical-history-medical-entries-create` | `POST` | `/v1/clinical-records/{recordId:guid}/history/medical-entries` | `ClinicalStaff` | `StandardMutation` | `ClinicalHistoryEndpoints.cs:152` |
+| `clinical-history-allergies-correction` | `POST` | `/v1/clinical-records/{recordId:guid}/history/allergies/{allergyId:guid}/corrections` | `ClinicalStaff` | `StandardMutation` | `ClinicalHistoryEndpoints.cs:182` |
+| `clinical-history-medical-entries-correction` | `POST` | `/v1/clinical-records/{recordId:guid}/history/medical-entries/{entryId:guid}/corrections` | `ClinicalStaff` | `StandardMutation` | `ClinicalHistoryEndpoints.cs:217` |
+| `clinical-preparations-create` | `POST` | `/v1/clinical-records/{recordId:guid}/preparations` | `ClinicalStaff` | `StandardMutation` | `PreparationEndpoints.cs:57` |
+| `clinical-preparations-list` | `GET` | `/v1/clinical-records/{recordId:guid}/preparations` | `ClinicalStaff` | `StandardRead` | `PreparationEndpoints.cs:86` |
+| `clinical-preparations-get` | `GET` | `/v1/preparations/{preparationId:guid}` | `ClinicalStaff` | `StandardRead` | `PreparationEndpoints.cs:115` |
+| `clinical-preparations-update` | `PUT` | `/v1/preparations/{preparationId:guid}` | `ClinicalStaff` | `StandardMutation` | `PreparationEndpoints.cs:133` |
+| `clinical-preparations-review` | `POST` | `/v1/preparations/{preparationId:guid}/review` | `SpecialistOnly` | `StandardMutation` | `PreparationEndpoints.cs:160` |
+| `clinical-preparations-addenda-create` | `POST` | `/v1/preparations/{preparationId:guid}/addenda` | `SpecialistOnly` | `StandardMutation` | `PreparationEndpoints.cs:186` |
+| `clinical-encounters-create` | `POST` | `/v1/clinical-records/{recordId:guid}/encounters` | `SpecialistOnly` | `StandardMutation` | `EncounterEndpoints.cs:23` |
+| `clinical-encounters-list` | `GET` | `/v1/clinical-records/{recordId:guid}/encounters` | `SpecialistOnly` | `StandardRead` | `EncounterEndpoints.cs:55` |
+| `clinical-encounters-get` | `GET` | `/v1/encounters/{encounterId:guid}` | `SpecialistOnly` | `StandardRead` | `EncounterEndpoints.cs:84` |
+| `clinical-encounters-finalize` | `POST` | `/v1/encounters/{encounterId:guid}/finalize` | `SpecialistOnly` | `StandardMutation` | `EncounterEndpoints.cs:102` |
+| `clinical-notes-create` | `POST` | `/v1/encounters/{encounterId:guid}/notes` | `SpecialistOnly` | `StandardMutation` | `ClinicalNoteEndpoints.cs:34` |
+| `clinical-notes-list` | `GET` | `/v1/encounters/{encounterId:guid}/notes` | `SpecialistOnly` | `StandardRead` | `ClinicalNoteEndpoints.cs:65` |
 | `clinical-notes-open-list` | `GET` | `/v1/clinical-notes/open` | `SpecialistOnly` | `StandardRead` | `ClinicalNoteEndpoints.cs:87` |
-| `clinical-notes-get` | `GET` | `/v1/clinical-notes/{noteId}` | `SpecialistOnly` | `StandardRead` | `ClinicalNoteEndpoints.cs:109` |
-| `clinical-notes-update` | `PUT` | `/v1/clinical-notes/{noteId}` | `SpecialistOnly` | `StandardMutation` | `ClinicalNoteEndpoints.cs:127` |
-| `clinical-notes-close` | `POST` | `/v1/clinical-notes/{noteId}/close` | `SpecialistOnly` | `StandardMutation` | `ClinicalNoteEndpoints.cs:156` |
-| `clinical-notes-addenda-create` | `POST` | `/v1/clinical-notes/{noteId}/addenda` | `SpecialistOnly` | `StandardMutation` | `ClinicalNoteEndpoints.cs:181` |
-| `clinical-indications-create` | `POST` | `/v1/encounters/{encounterId}/indications` | `SpecialistOnly` | `StandardMutation` | `IndicationEndpoints.cs:20` |
-| `clinical-indications-list` | `GET` | `/v1/encounters/{encounterId}/indications` | `SpecialistOnly` | `StandardRead` | `IndicationEndpoints.cs:49` |
-| `clinical-timeline-get` | `GET` | `/v1/clinical-records/{recordId}/timeline` | `SpecialistOnly` | `StandardRead` | `TimelineEndpoints.cs:11` |
+| `clinical-notes-get` | `GET` | `/v1/clinical-notes/{noteId:guid}` | `SpecialistOnly` | `StandardRead` | `ClinicalNoteEndpoints.cs:109` |
+| `clinical-notes-update` | `PUT` | `/v1/clinical-notes/{noteId:guid}` | `SpecialistOnly` | `StandardMutation` | `ClinicalNoteEndpoints.cs:127` |
+| `clinical-notes-close` | `POST` | `/v1/clinical-notes/{noteId:guid}/close` | `SpecialistOnly` | `StandardMutation` | `ClinicalNoteEndpoints.cs:156` |
+| `clinical-notes-addenda-create` | `POST` | `/v1/clinical-notes/{noteId:guid}/addenda` | `SpecialistOnly` | `StandardMutation` | `ClinicalNoteEndpoints.cs:181` |
+| `clinical-indications-create` | `POST` | `/v1/encounters/{encounterId:guid}/indications` | `SpecialistOnly` | `StandardMutation` | `IndicationEndpoints.cs:20` |
+| `clinical-indications-list` | `GET` | `/v1/encounters/{encounterId:guid}/indications` | `SpecialistOnly` | `StandardRead` | `IndicationEndpoints.cs:49` |
+| `clinical-timeline-get` | `GET` | `/v1/clinical-records/{recordId:guid}/timeline` | `SpecialistOnly` | `StandardRead` | `TimelineEndpoints.cs:11` |
 
 ### 3.4 Agenda (`agenda`, SHA `6cf2b54c`)
 
 | RouteId | Método | Plantilla | Política | Perfil | Evidencia |
 |---|---|---|---|---|---|
 | `agenda-appointments-list` | `GET` | `/v1/appointments` | `ClinicAccount` | `StandardRead` | `AppointmentEndpoints.cs:31` |
-| `agenda-appointments-get` | `GET` | `/v1/appointments/{appointmentId}` | `ClinicAccount` | `StandardRead` | `AppointmentEndpoints.cs:70` |
+| `agenda-appointments-get` | `GET` | `/v1/appointments/{appointmentId:guid}` | `ClinicAccount` | `StandardRead` | `AppointmentEndpoints.cs:70` |
 | `agenda-appointments-create` | `POST` | `/v1/appointments` | `ClinicAdminOrAuxiliary` | `StandardMutation` | `AppointmentEndpoints.cs:96` |
-| `agenda-appointments-reschedule` | `PUT` | `/v1/appointments/{appointmentId}/reschedule` | `ClinicAdminOrAuxiliary` | `StandardMutation` | `AppointmentEndpoints.cs:133` |
-| `agenda-appointments-status-update` | `PATCH` | `/v1/appointments/{appointmentId}/status` | `ClinicAdminOrAuxiliary` | `StandardMutation` | `AppointmentEndpoints.cs:170` |
+| `agenda-appointments-reschedule` | `PUT` | `/v1/appointments/{appointmentId:guid}/reschedule` | `ClinicAdminOrAuxiliary` | `StandardMutation` | `AppointmentEndpoints.cs:133` |
+| `agenda-appointments-status-update` | `PATCH` | `/v1/appointments/{appointmentId:guid}/status` | `ClinicAdminOrAuxiliary` | `StandardMutation` | `AppointmentEndpoints.cs:170` |
 | `agenda-clinic-schedule-get` | `GET` | `/v1/schedules/clinic` | `ClinicAccount` | `StandardRead` | `ScheduleEndpoints.cs:29` |
 | `agenda-clinic-schedule-update` | `PUT` | `/v1/schedules/clinic` | `ClinicAdmin` | `StandardMutation` | `ScheduleEndpoints.cs:53` |
-| `agenda-specialist-schedule-get` | `GET` | `/v1/schedules/specialists/{specialistId}` | `ClinicAccount` | `StandardRead` | `ScheduleEndpoints.cs:83` |
-| `agenda-specialist-schedule-update` | `PUT` | `/v1/schedules/specialists/{specialistId}` | `ClinicAdminOrSpecialist` | `StandardMutation` | `ScheduleEndpoints.cs:109` |
-| `agenda-specialist-exceptions-create` | `POST` | `/v1/schedules/specialists/{specialistId}/exceptions` | `ClinicAdminOrSpecialist` | `StandardMutation` | `ScheduleEndpoints.cs:144` |
-| `agenda-specialist-exceptions-delete` | `DELETE` | `/v1/schedules/specialists/{specialistId}/exceptions/{exceptionId}` | `ClinicAdminOrSpecialist` | `StandardMutation` | `ScheduleEndpoints.cs:182` |
-| `agenda-specialist-availability-get` | `GET` | `/v1/schedules/specialists/{specialistId}/availability` | `ClinicAccount` | `StandardRead` | `ScheduleEndpoints.cs:213` |
+| `agenda-specialist-schedule-get` | `GET` | `/v1/schedules/specialists/{specialistId:guid}` | `ClinicAccount` | `StandardRead` | `ScheduleEndpoints.cs:83` |
+| `agenda-specialist-schedule-update` | `PUT` | `/v1/schedules/specialists/{specialistId:guid}` | `ClinicAdminOrSpecialist` | `StandardMutation` | `ScheduleEndpoints.cs:109` |
+| `agenda-specialist-exceptions-create` | `POST` | `/v1/schedules/specialists/{specialistId:guid}/exceptions` | `ClinicAdminOrSpecialist` | `StandardMutation` | `ScheduleEndpoints.cs:144` |
+| `agenda-specialist-exceptions-delete` | `DELETE` | `/v1/schedules/specialists/{specialistId:guid}/exceptions/{exceptionId:guid}` | `ClinicAdminOrSpecialist` | `StandardMutation` | `ScheduleEndpoints.cs:182` |
+| `agenda-specialist-availability-get` | `GET` | `/v1/schedules/specialists/{specialistId:guid}/availability` | `ClinicAccount` | `StandardRead` | `ScheduleEndpoints.cs:213` |
 
-### 3.5 Billing (`billing`, SHA `527d48a7`)
+### 3.5 Billing (`billing`)
 
 | RouteId | Método | Plantilla | Política | Perfil | Evidencia |
 |---|---|---|---|---|---|
 | `billing-catalog-concepts-list` | `GET` | `/v1/catalog/concepts` | `ClinicAccount` | `StandardRead` | `CatalogEndpoints.cs:20` |
 | `billing-charge-sheets-list` | `GET` | `/v1/charge-sheets` | `ClinicAccount` | `StandardRead` | `ChargeSheetEndpoints.cs:18` |
-| `billing-charge-sheets-get` | `GET` | `/v1/charge-sheets/{chargeSheetId}` | `ClinicAccount` | `StandardRead` | `ChargeSheetEndpoints.cs:52` |
-| `billing-encounter-charge-sheet-upsert` | `PUT` | `/v1/encounters/{encounterId}/charge-sheet` | `ClinicAccount` | `StandardMutation` | `ChargeSheetEndpoints.cs:76` |
-| `billing-charge-sheets-review` | `POST` | `/v1/charge-sheets/{chargeSheetId}/review` | `ClinicAccount` | `StandardMutation` | `ChargeSheetEndpoints.cs:108` |
-| `billing-charge-sheets-reopen` | `POST` | `/v1/charge-sheets/{chargeSheetId}/reopen` | `ClinicAccount` | `StandardMutation` | `ChargeSheetEndpoints.cs:134` |
+| `billing-charge-sheets-get` | `GET` | `/v1/charge-sheets/{chargeSheetId:guid}` | `ClinicAccount` | `StandardRead` | `ChargeSheetEndpoints.cs:52` |
+| `billing-encounter-charge-sheet-upsert` | `PUT` | `/v1/encounters/{encounterId:guid}/charge-sheet` | `ClinicAccount` | `StandardMutation` | `ChargeSheetEndpoints.cs:76` |
+| `billing-charge-sheets-review` | `POST` | `/v1/charge-sheets/{chargeSheetId:guid}/review` | `ClinicAccount` | `StandardMutation` | `ChargeSheetEndpoints.cs:108` |
+| `billing-charge-sheets-reopen` | `POST` | `/v1/charge-sheets/{chargeSheetId:guid}/reopen` | `ClinicAccount` | `StandardMutation` | `ChargeSheetEndpoints.cs:134` |
 | `billing-payments-list` | `GET` | `/v1/payments` | `ClinicAccount` | `StandardRead` | `PaymentEndpoints.cs:15` |
 | `billing-payments-create` | `POST` | `/v1/payments` | `ClinicAdminOrAuxiliary` | `StandardMutation` | `PaymentEndpoints.cs:53` |
 | `billing-cuts-list` | `GET` | `/v1/cuts` | `ClinicAccount` | `StandardRead` | `CutEndpoints.cs:15` |
-| `billing-cuts-get` | `GET` | `/v1/cuts/{cutId}` | `ClinicAccount` | `StandardRead` | `CutEndpoints.cs:49` |
+| `billing-cuts-get` | `GET` | `/v1/cuts/{cutId:guid}` | `ClinicAccount` | `StandardRead` | `CutEndpoints.cs:49` |
 | `billing-cuts-create` | `POST` | `/v1/cuts` | `ClinicAdminOrAuxiliary` | `StandardMutation` | `CutEndpoints.cs:73` |
-| `billing-cuts-update` | `PUT` | `/v1/cuts/{cutId}` | `ClinicAdminOrAuxiliary` | `StandardMutation` | `CutEndpoints.cs:99` |
-| `billing-cuts-confirm` | `POST` | `/v1/cuts/{cutId}/confirm` | `SpecialistOnly` | `StandardMutation` | `CutEndpoints.cs:126` |
-| `billing-cuts-observe` | `POST` | `/v1/cuts/{cutId}/observe` | `SpecialistOnly` | `StandardMutation` | `CutEndpoints.cs:152` |
+| `billing-cuts-update` | `PUT` | `/v1/cuts/{cutId:guid}` | `ClinicAdminOrAuxiliary` | `StandardMutation` | `CutEndpoints.cs:99` |
+| `billing-cuts-confirm` | `POST` | `/v1/cuts/{cutId:guid}/confirm` | `SpecialistOnly` | `StandardMutation` | `CutEndpoints.cs:126` |
+| `billing-cuts-observe` | `POST` | `/v1/cuts/{cutId:guid}/observe` | `SpecialistOnly` | `StandardMutation` | `CutEndpoints.cs:152` |
 | `billing-adjustments-list` | `GET` | `/v1/adjustments` | `ClinicAccount` | `StandardRead` | `AdjustmentEndpoints.cs:15` |
 | `billing-adjustments-create` | `POST` | `/v1/adjustments` | `ClinicAdmin` | `StandardMutation` | `AdjustmentEndpoints.cs:40` |
 
-### 3.6 Documents (`documents`, SHA `86b283d0`)
+### 3.6 Documents (`documents`)
 
 | RouteId | Método | Plantilla | Política | Perfil | Límite | Timeout | Rate Limit | Evidencia | Estado |
 |---|---|---|---|---|---|---|---|---|---|
 | `documents-list` | `GET` | `/v1/documents` | `ClinicalStaff` | `StandardRead` | 1 MiB | 15s | `identity` (120/m) | `DocumentEndpoints.cs:16` | Compatible |
-| `documents-get` | `GET` | `/v1/documents/{documentId}` | `ClinicalStaff` | `StandardRead` | 1 MiB | 15s | `identity` (120/m) | `DocumentEndpoints.cs:38` | Parcial (AUXILIAR limitado a propios) |
+| `documents-get` | `GET` | `/v1/documents/{documentId:guid}` | `ClinicalStaff` | `StandardRead` | 1 MiB | 15s | `identity` (120/m) | `DocumentEndpoints.cs:38` | Parcial (`AUXILIAR` limitado a propios) |
 | `documents-upload` | `POST` | `/v1/documents` | `SpecialistOnly` | `DocumentUpload` | 12 MiB | 60s | `document-upload` (10/m) | `DocumentEndpoints.cs:58` | Restringido en perímetro vs código |
-| `documents-content-download` | `GET` | `/v1/documents/{documentId}/content` | `ClinicalStaff` | `DocumentDownload` | 1 MiB | 60s | `identity` (120/m) | `DocumentEndpoints.cs:181` | Incompatible en downstream (`AUXILIAR` -> 403 en Documents) |
+| `documents-content-download` | `GET` | `/v1/documents/{documentId:guid}/content` | `ClinicalStaff` | `DocumentDownload` | 1 MiB | 60s | `identity` (120/m) | `DocumentEndpoints.cs:181` | Incompatible en downstream (`AUXILIAR` -> 403 en Documents) |
 
 ---
 
-## 4. Operaciones excluidas del catálogo público
+## 4. Operaciones excluidas y planificadas (102 implementadas + 2 planificadas)
 
-- **Sondas de salud downstream:** `/health`, `/health/live`, `/health/ready` en todos los servicios (Gateway expone únicamente sus propias sondas process-only).
-- **Documentación runtime:** `/openapi/v1.json`, `/scalar/{documentName}` en Identity, Clinical, Agenda, Billing, Documents.
-- **Agregados y métricas BI internos (8 endpoints):**
+- **Implementadas públicas (94):** listadas en la sección 3.
+- **Implementadas internas excluidas (8 métricas/agregados BI + sondas `/health*` + OpenAPI/Scalar + gRPC):**
   - Platform: `GET /v1/bi/aggregates/tenants-by-state`, `GET /v1/bi/aggregates/contracted-capacity`.
   - Clinical: `GET /v1/metrics/clinic/encounters`.
   - Agenda: `GET /v1/metrics/clinic/activity`, `GET /v1/metrics/platform/activity`.
   - Billing: `GET /v1/metrics/clinic/payments`, `GET /v1/metrics/clinic/cuts`.
   - Documents: `GET /v1/metrics/platform/consumption`.
-- **Rutas BI pendientes (BI-01):** `GET /v1/bi/platform/dashboard`, `GET /v1/bi/clinic/dashboard` (no implementadas en `saas-business-intelligence`).
-- **gRPC internos:** Platform `8092`, Identity `8082`, Clinical `8093`, Agenda `8094`.
+  - gRPC internos: Platform `8092`, Identity `8082`, Clinical `8093`, Agenda `8094`.
+- **Planificadas no implementadas (2):** `GET /v1/bi/platform/dashboard`, `GET /v1/bi/clinic/dashboard` (BI-01).
