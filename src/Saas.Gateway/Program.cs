@@ -23,8 +23,13 @@ builder.Logging.AddFilter("System.Net.Http", LogLevel.None);
 builder.Services.AddGatewayAuthentication();
 builder.Services.AddGatewayAuthorization();
 builder.Services.AddGatewayTraffic();
-builder.Services.AddReverseProxy()
-    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
+builder.Services.AddSingleton<Yarp.ReverseProxy.Configuration.IProxyConfigProvider, GatewayUpstreamConfigProvider>();
+var reverseProxy = builder.Services.AddReverseProxy();
+if (builder.Environment.IsEnvironment("GatewayTests"))
+{
+    reverseProxy.LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
+}
+reverseProxy
     .AddConfigFilter<GatewayRouteFilter>()
     .AddTransforms(GatewayResponseTransforms.Apply)
     .ConfigureHttpClient((_, handler) => handler.ActivityHeadersPropagator = new GatewayTracePropagator());

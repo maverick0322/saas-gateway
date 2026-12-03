@@ -15,14 +15,16 @@ public static class GatewayResponseTransforms
             // Do not let StatusCodePages rewrite even an empty upstream error.
             var pages = context.HttpContext.Features.Get<IStatusCodePagesFeature>();
             if (pages is not null) pages.Enabled = false;
-            foreach (var name in response.Headers.Keys.Where(IsCorsHeader).ToArray())
+            foreach (var name in response.Headers.Keys.Where(IsForbiddenResponseHeader).ToArray())
                 response.Headers.Remove(name);
             NormalizeLocation(context);
             return ValueTask.CompletedTask;
         });
     }
 
-    private static bool IsCorsHeader(string name) => name.StartsWith("Access-Control-", StringComparison.OrdinalIgnoreCase);
+    private static bool IsForbiddenResponseHeader(string name) =>
+        name.StartsWith("Access-Control-", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("Set-Cookie", StringComparison.OrdinalIgnoreCase);
 
     private static void NormalizeLocation(ResponseTransformContext context)
     {
