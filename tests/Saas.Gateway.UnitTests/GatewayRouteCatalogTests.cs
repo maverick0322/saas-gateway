@@ -21,7 +21,7 @@ public sealed class GatewayRouteCatalogTests
     [Fact]
     public void Catalog_HasExpectedTotalsPerService()
     {
-        Assert.Equal(97, GatewayRouteCatalog.AllRoutes.Count);
+        Assert.Equal(105, GatewayRouteCatalog.AllRoutes.Count);
         Assert.Equal(11, GatewayRouteCatalog.GetRoutesForCluster("identity").Count());
         Assert.Equal(13, GatewayRouteCatalog.GetRoutesForCluster("platform").Count());
         Assert.Equal(39, GatewayRouteCatalog.GetRoutesForCluster("clinical").Count());
@@ -29,6 +29,7 @@ public sealed class GatewayRouteCatalogTests
         Assert.Equal(16, GatewayRouteCatalog.GetRoutesForCluster("billing").Count());
         Assert.Equal(4, GatewayRouteCatalog.GetRoutesForCluster("documents").Count());
         Assert.Equal(2, GatewayRouteCatalog.GetRoutesForCluster("bi").Count());
+        Assert.Equal(8, GatewayRouteCatalog.GetRoutesForCluster("prescription").Count());
     }
 
     [Fact]

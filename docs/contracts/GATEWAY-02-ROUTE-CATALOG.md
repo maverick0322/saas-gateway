@@ -177,3 +177,18 @@ Todas son `application/json`, límite 1 MiB, rate limit `identity` (120/m), `Sta
   - Billing: `GET /v1/metrics/clinic/payments`, `GET /v1/metrics/clinic/cuts`.
   - Documents: `GET /v1/metrics/platform/consumption`.
   - gRPC internos: Platform `8092`, Identity `8082`, Clinical `8093`, Agenda `8094`.
+
+## Extensión GATEWAY-03
+
+El catálogo suma 105 rutas con ocho clústeres. `Gateway__Upstreams__prescription` activa estas rutas con la política `SpecialistOnly`. Se mantienen las dos rutas de BI y la matriz de Documents que permite lectura al auxiliar vinculado.
+
+| Método | Ruta | Perfil |
+| --- | --- | --- |
+| GET | /v1/prescriptions | StandardRead |
+| GET | /v1/prescriptions/{prescriptionId:guid} | StandardRead |
+| GET | /v1/prescriptions/{prescriptionId:guid}/html | StandardRead |
+| POST | /v1/prescriptions | StandardMutation |
+| PUT | /v1/prescriptions/{prescriptionId:guid} | StandardMutation |
+| POST | /v1/prescriptions/{prescriptionId:guid}/issue | StandardMutation |
+| POST | /v1/prescriptions/{prescriptionId:guid}/cancel | StandardMutation |
+| POST | /v1/prescriptions/{prescriptionId:guid}/cancel-and-duplicate | StandardMutation |

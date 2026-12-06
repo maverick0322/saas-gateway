@@ -24,7 +24,7 @@ public sealed class GatewayContractMatrixTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        foreach (var cluster in new[] { "identity", "platform", "clinical", "agenda", "billing", "documents", "bi" })
+        foreach (var cluster in new[] { "identity", "platform", "clinical", "agenda", "billing", "documents", "bi", "prescription" })
         {
             var app = await StartUpstreamAsync(cluster);
             _upstreams.Add(app);
@@ -52,6 +52,12 @@ public sealed class GatewayContractMatrixTests : IAsyncLifetime
         app.Map("/{**catchAll}", async Task<IResult> (HttpContext context) =>
         {
             Interlocked.Increment(ref _forwardedCount);
+            if (cluster == "prescription" && context.Request.Headers.Accept == "text/html")
+            {
+                context.Response.Headers.CacheControl = "private, no-store";
+                return Results.Content("<html><body>Receta sintética</body></html>", "text/html", Encoding.UTF8);
+            }
+
             using var reader = new StreamReader(context.Request.Body);
             var body = await reader.ReadToEndAsync();
             return Results.Json(new
@@ -77,7 +83,7 @@ public sealed class GatewayContractMatrixTests : IAsyncLifetime
     [Fact]
     public void IndependentContractReference_MatchesCatalogOneToOne()
     {
-        Assert.Equal(97, GatewayContractExpectations.All.Count);
+        Assert.Equal(105, GatewayContractExpectations.All.Count);
         var expected = GatewayContractExpectations.All
             .Select(e => $"{e.Cluster}:{e.Method} {e.Template}")
             .OrderBy(x => x, StringComparer.Ordinal)
@@ -92,9 +98,30 @@ public sealed class GatewayContractMatrixTests : IAsyncLifetime
     public static IEnumerable<object[]> AllContractOperations() =>
         GatewayContractExpectations.All.Select(e => new object[] { e });
 
+    [Fact]
+    public async Task PrescriptionHtml_PreservesContentAndCacheHeaders_AndPreparationIsPrivate()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/v1/prescriptions/{Guid.NewGuid():D}/html");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _factory.MintToken(TenantContext.Specialist));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/html"));
+        using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.Contains("Receta sintética", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        var forwarded = Volatile.Read(ref _forwardedCount);
+        using var preparation = new HttpRequestMessage(
+            HttpMethod.Post, "/vital.tenant_preparation.v1.TenantPreparationService/EnsureTenantReady");
+        preparation.Headers.Authorization = request.Headers.Authorization;
+        using var rejected = await _client.SendAsync(preparation);
+        Assert.Equal(HttpStatusCode.NotFound, rejected.StatusCode);
+        Assert.Equal(forwarded, Volatile.Read(ref _forwardedCount));
+    }
+
     [Theory]
     [MemberData(nameof(AllContractOperations))]
-    public async Task All97Operations_EnforceRolePerimeterAndPreserveContractVerbatim(ContractExpectation spec)
+    public async Task AllPublicOperations_EnforceRolePerimeterAndPreserveContractVerbatim(ContractExpectation spec)
     {
         var resourceId = Guid.NewGuid();
         var path = spec.MaterializePath(resourceId);

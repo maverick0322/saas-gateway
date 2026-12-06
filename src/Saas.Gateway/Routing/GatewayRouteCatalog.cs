@@ -141,6 +141,18 @@ public static class GatewayRouteCatalog
         new("documents-content-download", "documents", "GET", "/v1/documents/{documentId:guid}/content", GatewayPolicies.ClinicalStaff, GatewayTrafficProfile.DocumentDownload)
     ];
 
+    private static readonly GatewayRouteSpec[] PrescriptionRoutes =
+    [
+        new("prescription-list", "prescription", "GET", "/v1/prescriptions", GatewayPolicies.SpecialistOnly, GatewayTrafficProfile.StandardRead),
+        new("prescription-get", "prescription", "GET", "/v1/prescriptions/{prescriptionId:guid}", GatewayPolicies.SpecialistOnly, GatewayTrafficProfile.StandardRead),
+        new("prescription-html", "prescription", "GET", "/v1/prescriptions/{prescriptionId:guid}/html", GatewayPolicies.SpecialistOnly, GatewayTrafficProfile.StandardRead),
+        new("prescription-create", "prescription", "POST", "/v1/prescriptions", GatewayPolicies.SpecialistOnly, GatewayTrafficProfile.StandardMutation),
+        new("prescription-update", "prescription", "PUT", "/v1/prescriptions/{prescriptionId:guid}", GatewayPolicies.SpecialistOnly, GatewayTrafficProfile.StandardMutation),
+        new("prescription-issue", "prescription", "POST", "/v1/prescriptions/{prescriptionId:guid}/issue", GatewayPolicies.SpecialistOnly, GatewayTrafficProfile.StandardMutation),
+        new("prescription-cancel", "prescription", "POST", "/v1/prescriptions/{prescriptionId:guid}/cancel", GatewayPolicies.SpecialistOnly, GatewayTrafficProfile.StandardMutation),
+        new("prescription-cancel-and-duplicate", "prescription", "POST", "/v1/prescriptions/{prescriptionId:guid}/cancel-and-duplicate", GatewayPolicies.SpecialistOnly, GatewayTrafficProfile.StandardMutation)
+    ];
+
     private static readonly GatewayRouteSpec[] BiRoutes =
     [
         new("bi-platform-dashboard", "bi", "GET", "/v1/bi/platform/dashboard", GatewayPolicies.PlatformAdmin, GatewayTrafficProfile.StandardRead),
@@ -148,7 +160,7 @@ public static class GatewayRouteCatalog
     ];
 
     public static IReadOnlyList<GatewayRouteSpec> AllRoutes { get; } =
-        [.. IdentityRoutes, .. PlatformRoutes, .. ClinicalRoutes, .. AgendaRoutes, .. BillingRoutes, .. DocumentsRoutes, .. BiRoutes];
+        [.. IdentityRoutes, .. PlatformRoutes, .. ClinicalRoutes, .. AgendaRoutes, .. BillingRoutes, .. DocumentsRoutes, .. PrescriptionRoutes, .. BiRoutes];
 
     public static IReadOnlySet<string> ApprovedClusters { get; } =
         new HashSet<string>(StringComparer.Ordinal)
@@ -159,7 +171,8 @@ public static class GatewayRouteCatalog
             "agenda",
             "billing",
             "documents",
-            "bi"
+            "bi",
+            "prescription"
         };
 
     private static readonly Dictionary<string, GatewayRouteSpec> ByMethodAndPath =

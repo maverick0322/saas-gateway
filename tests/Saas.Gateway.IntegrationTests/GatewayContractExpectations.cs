@@ -28,6 +28,7 @@ public sealed record ContractExpectation(
         .Replace("{exceptionId:guid}", id.ToString("D"), StringComparison.Ordinal)
         .Replace("{chargeSheetId:guid}", id.ToString("D"), StringComparison.Ordinal)
         .Replace("{cutId:guid}", id.ToString("D"), StringComparison.Ordinal)
+        .Replace("{prescriptionId:guid}", id.ToString("D"), StringComparison.Ordinal)
         .Replace("{documentId:guid}", id.ToString("D"), StringComparison.Ordinal);
 }
 
@@ -152,6 +153,16 @@ public static class GatewayContractExpectations
         new("GET", "/v1/documents/{documentId:guid}", "documents", false, ClinicalStaff),
         new("POST", "/v1/documents", "documents", false, SpecialistOnly, null, "{\"synthetic\":\"multipart-or-json\"}"),
         new("GET", "/v1/documents/{documentId:guid}/content", "documents", false, ClinicalStaff),
+
+        // Prescription (8)
+        new("GET", "/v1/prescriptions", "prescription", false, SpecialistOnly),
+        new("GET", "/v1/prescriptions/{prescriptionId:guid}", "prescription", false, SpecialistOnly),
+        new("GET", "/v1/prescriptions/{prescriptionId:guid}/html", "prescription", false, SpecialistOnly),
+        new("POST", "/v1/prescriptions", "prescription", false, SpecialistOnly, null, "{}"),
+        new("PUT", "/v1/prescriptions/{prescriptionId:guid}", "prescription", false, SpecialistOnly, null, "{}"),
+        new("POST", "/v1/prescriptions/{prescriptionId:guid}/issue", "prescription", false, SpecialistOnly, null, "{}"),
+        new("POST", "/v1/prescriptions/{prescriptionId:guid}/cancel", "prescription", false, SpecialistOnly, null, "{}"),
+        new("POST", "/v1/prescriptions/{prescriptionId:guid}/cancel-and-duplicate", "prescription", false, SpecialistOnly, null, "{}"),
 
         // Business Intelligence (2)
         new("GET", "/v1/bi/platform/dashboard", "bi", false, SuperAdminOnly, "?fromDateGmt6=2026-11-01&toDateGmt6=2026-11-30"),
