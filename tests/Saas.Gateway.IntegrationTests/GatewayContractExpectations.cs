@@ -70,6 +70,8 @@ public static class GatewayContractExpectations
         new("PUT", "/v1/tenants/{tenantId}/quota", "platform", false, SuperAdminOnly, null, "{\"maxActiveAccounts\":10}"),
         new("POST", "/v1/tenants/{tenantId}/suspend", "platform", false, SuperAdminOnly),
         new("POST", "/v1/tenants/{tenantId}/reactivate", "platform", false, SuperAdminOnly),
+        new("DELETE", "/v1/tenants/{tenantId}", "platform", false, SuperAdminOnly),
+        new("GET", "/v1/audit", "platform", false, SuperAdminOnly),
         new("POST", "/v1/plans", "platform", false, SuperAdminOnly, null, "{\"code\":\"BASIC\"}"),
         new("GET", "/v1/plans", "platform", false, SuperAdminOnly),
         new("GET", "/v1/plans/{planId}", "platform", false, SuperAdminOnly),

@@ -28,12 +28,14 @@ public static class GatewayRouteCatalog
         new("platform-tenants-quota-update", "platform", "PUT", "/v1/tenants/{tenantId}/quota", GatewayPolicies.PlatformAdmin, GatewayTrafficProfile.StandardMutation),
         new("platform-tenants-suspend", "platform", "POST", "/v1/tenants/{tenantId}/suspend", GatewayPolicies.PlatformAdmin, GatewayTrafficProfile.StandardMutation),
         new("platform-tenants-reactivate", "platform", "POST", "/v1/tenants/{tenantId}/reactivate", GatewayPolicies.PlatformAdmin, GatewayTrafficProfile.StandardMutation),
+        new("platform-tenants-delete", "platform", "DELETE", "/v1/tenants/{tenantId}", GatewayPolicies.PlatformAdmin, GatewayTrafficProfile.StandardMutation),
         new("platform-plans-create", "platform", "POST", "/v1/plans", GatewayPolicies.PlatformAdmin, GatewayTrafficProfile.StandardMutation),
         new("platform-plans-list", "platform", "GET", "/v1/plans", GatewayPolicies.PlatformAdmin, GatewayTrafficProfile.StandardRead),
         new("platform-plans-get", "platform", "GET", "/v1/plans/{planId}", GatewayPolicies.PlatformAdmin, GatewayTrafficProfile.StandardRead),
         new("platform-tenants-subscription-get", "platform", "GET", "/v1/tenants/{tenantId}/subscription", GatewayPolicies.PlatformAdmin, GatewayTrafficProfile.StandardRead),
         new("platform-tenants-subscription-update", "platform", "PUT", "/v1/tenants/{tenantId}/subscription", GatewayPolicies.PlatformAdmin, GatewayTrafficProfile.StandardMutation),
-        new("platform-tenants-billing-applicability-update", "platform", "PUT", "/v1/tenants/{tenantId}/billing-applicability", GatewayPolicies.PlatformAdmin, GatewayTrafficProfile.StandardMutation)
+        new("platform-tenants-billing-applicability-update", "platform", "PUT", "/v1/tenants/{tenantId}/billing-applicability", GatewayPolicies.PlatformAdmin, GatewayTrafficProfile.StandardMutation),
+        new("platform-audit-list", "platform", "GET", "/v1/audit", GatewayPolicies.PlatformAdmin, GatewayTrafficProfile.StandardRead)
     ];
 
     private static readonly GatewayRouteSpec[] ClinicalRoutes =
