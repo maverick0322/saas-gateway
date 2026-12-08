@@ -13,6 +13,7 @@ public sealed class GatewayRouteCatalogTests
         GatewayPolicies.ClinicAccount,
         GatewayPolicies.ClinicAdmin,
         GatewayPolicies.SpecialistOnly,
+        GatewayPolicies.AuxiliaryOnly,
         GatewayPolicies.ClinicalStaff,
         GatewayPolicies.ClinicAdminOrAuxiliary,
         GatewayPolicies.ClinicAdminOrSpecialist
@@ -21,11 +22,11 @@ public sealed class GatewayRouteCatalogTests
     [Fact]
     public void Catalog_HasExpectedTotalsPerService()
     {
-        Assert.Equal(105, GatewayRouteCatalog.AllRoutes.Count);
+        Assert.Equal(110, GatewayRouteCatalog.AllRoutes.Count);
         Assert.Equal(11, GatewayRouteCatalog.GetRoutesForCluster("identity").Count());
         Assert.Equal(13, GatewayRouteCatalog.GetRoutesForCluster("platform").Count());
-        Assert.Equal(39, GatewayRouteCatalog.GetRoutesForCluster("clinical").Count());
-        Assert.Equal(12, GatewayRouteCatalog.GetRoutesForCluster("agenda").Count());
+        Assert.Equal(41, GatewayRouteCatalog.GetRoutesForCluster("clinical").Count());
+        Assert.Equal(15, GatewayRouteCatalog.GetRoutesForCluster("agenda").Count());
         Assert.Equal(16, GatewayRouteCatalog.GetRoutesForCluster("billing").Count());
         Assert.Equal(4, GatewayRouteCatalog.GetRoutesForCluster("documents").Count());
         Assert.Equal(2, GatewayRouteCatalog.GetRoutesForCluster("bi").Count());

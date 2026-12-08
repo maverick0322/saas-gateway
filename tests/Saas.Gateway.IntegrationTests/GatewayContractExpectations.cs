@@ -26,6 +26,7 @@ public sealed record ContractExpectation(
         .Replace("{appointmentId:guid}", id.ToString("D"), StringComparison.Ordinal)
         .Replace("{specialistId:guid}", id.ToString("D"), StringComparison.Ordinal)
         .Replace("{exceptionId:guid}", id.ToString("D"), StringComparison.Ordinal)
+        .Replace("{closureId:guid}", id.ToString("D"), StringComparison.Ordinal)
         .Replace("{chargeSheetId:guid}", id.ToString("D"), StringComparison.Ordinal)
         .Replace("{cutId:guid}", id.ToString("D"), StringComparison.Ordinal)
         .Replace("{prescriptionId:guid}", id.ToString("D"), StringComparison.Ordinal)
@@ -41,6 +42,7 @@ public static class GatewayContractExpectations
     private static readonly string[] SuperAdminOnly = [TenantContext.SuperAdmin];
     private static readonly string[] ClinicAdminOnly = [TenantContext.ClinicAdmin];
     private static readonly string[] SpecialistOnly = [TenantContext.Specialist];
+    private static readonly string[] AuxiliaryOnly = [TenantContext.Auxiliary];
     private static readonly string[] ClinicalStaff = [TenantContext.Specialist, TenantContext.Auxiliary];
     private static readonly string[] AdminOrAux = [TenantContext.ClinicAdmin, TenantContext.Auxiliary];
     private static readonly string[] AdminOrSpec = [TenantContext.ClinicAdmin, TenantContext.Specialist];
@@ -75,12 +77,13 @@ public static class GatewayContractExpectations
         new("PUT", "/v1/tenants/{tenantId}/subscription", "platform", false, SuperAdminOnly, null, "{\"planId\":\"p1\"}"),
         new("PUT", "/v1/tenants/{tenantId}/billing-applicability", "platform", false, SuperAdminOnly, null, "{\"usesBilling\":true}"),
 
-        // Clinical (39)
+        // Clinical (41)
+        new("GET", "/v1/patients", "clinical", false, ClinicRoles, "?page=1&pageSize=10"),
         new("POST", "/v1/patients", "clinical", false, ClinicRoles, null, "{\"fullName\":\"Paciente\"}"),
         new("POST", "/v1/patients/search", "clinical", false, ClinicRoles, null, "{\"query\":\"Pac\"}"),
         new("POST", "/v1/patients/duplicate-check", "clinical", false, ClinicRoles, null, "{\"curp\":\"X\"}"),
         new("GET", "/v1/patients/{patientId:guid}", "clinical", false, ClinicRoles),
-        new("PUT", "/v1/patients/{patientId:guid}", "clinical", false, AdminOrAux, null, "{\"fullName\":\"Pac2\"}"),
+        new("PUT", "/v1/patients/{patientId:guid}", "clinical", false, ClinicRoles, null, "{\"fullName\":\"Pac2\"}"),
         new("GET", "/v1/clinical-records/{recordId:guid}", "clinical", false, ClinicRoles),
         new("POST", "/v1/clinical-records/{recordId:guid}/primary-assignment", "clinical", false, AdminOrAux, null, "{\"specialistId\":\"s\"}"),
         new("PUT", "/v1/clinical-records/{recordId:guid}/primary-assignment", "clinical", false, ClinicAdminOnly, null, "{\"specialistId\":\"s\"}"),
@@ -101,6 +104,7 @@ public static class GatewayContractExpectations
         new("PUT", "/v1/preparations/{preparationId:guid}", "clinical", false, ClinicalStaff, null, "{\"temperatureC\":36.8}"),
         new("POST", "/v1/preparations/{preparationId:guid}/review", "clinical", false, SpecialistOnly, null, "{}"),
         new("POST", "/v1/preparations/{preparationId:guid}/addenda", "clinical", false, SpecialistOnly, null, "{\"note\":\"ok\"}"),
+        new("GET", "/v1/encounters/billable", "clinical", false, AdminOrAux, "?page=1&pageSize=50"),
         new("POST", "/v1/clinical-records/{recordId:guid}/encounters", "clinical", false, SpecialistOnly, null, "{\"reason\":\"Control\"}"),
         new("GET", "/v1/clinical-records/{recordId:guid}/encounters", "clinical", false, SpecialistOnly, "?page=1&pageSize=10"),
         new("GET", "/v1/encounters/{encounterId:guid}", "clinical", false, SpecialistOnly),
@@ -116,18 +120,21 @@ public static class GatewayContractExpectations
         new("GET", "/v1/encounters/{encounterId:guid}/indications", "clinical", false, SpecialistOnly),
         new("GET", "/v1/clinical-records/{recordId:guid}/timeline", "clinical", false, SpecialistOnly, "?fromDateGmt6=2026-12-01&page=1"),
 
-        // Agenda (12)
+        // Agenda (15)
         new("GET", "/v1/appointments", "agenda", false, ClinicRoles, "?fromDateGmt6=2026-12-01"),
         new("GET", "/v1/appointments/{appointmentId:guid}", "agenda", false, ClinicRoles),
-        new("POST", "/v1/appointments", "agenda", false, AdminOrAux, null, "{\"durationMinutes\":30}"),
-        new("PUT", "/v1/appointments/{appointmentId:guid}/reschedule", "agenda", false, AdminOrAux, null, "{\"durationMinutes\":45}"),
-        new("PATCH", "/v1/appointments/{appointmentId:guid}/status", "agenda", false, AdminOrAux, null, "{\"nextStatus\":\"CONFIRMED\"}"),
+        new("POST", "/v1/appointments", "agenda", false, AuxiliaryOnly, null, "{\"durationMinutes\":30}"),
+        new("PUT", "/v1/appointments/{appointmentId:guid}/reschedule", "agenda", false, AuxiliaryOnly, null, "{\"durationMinutes\":45}"),
+        new("PATCH", "/v1/appointments/{appointmentId:guid}/status", "agenda", false, AuxiliaryOnly, null, "{\"nextStatus\":\"CONFIRMED\"}"),
         new("GET", "/v1/schedules/clinic", "agenda", false, ClinicRoles),
         new("PUT", "/v1/schedules/clinic", "agenda", false, ClinicAdminOnly, null, "{\"slots\":[]}"),
+        new("GET", "/v1/schedules/clinic/closures", "agenda", false, ClinicRoles),
+        new("POST", "/v1/schedules/clinic/closures", "agenda", false, ClinicAdminOnly, null, "{\"dateGmt6\":\"2026-12-25\",\"reason\":\"Feriado\"}"),
+        new("DELETE", "/v1/schedules/clinic/closures/{closureId:guid}", "agenda", false, ClinicAdminOnly),
         new("GET", "/v1/schedules/specialists/{specialistId:guid}", "agenda", false, ClinicRoles),
-        new("PUT", "/v1/schedules/specialists/{specialistId:guid}", "agenda", false, AdminOrSpec, null, "{\"useClinicFallback\":true}"),
-        new("POST", "/v1/schedules/specialists/{specialistId:guid}/exceptions", "agenda", false, AdminOrSpec, null, "{\"isUnavailable\":true}"),
-        new("DELETE", "/v1/schedules/specialists/{specialistId:guid}/exceptions/{exceptionId:guid}", "agenda", false, AdminOrSpec),
+        new("PUT", "/v1/schedules/specialists/{specialistId:guid}", "agenda", false, SpecialistOnly, null, "{\"useClinicFallback\":true}"),
+        new("POST", "/v1/schedules/specialists/{specialistId:guid}/exceptions", "agenda", false, SpecialistOnly, null, "{\"isUnavailable\":true}"),
+        new("DELETE", "/v1/schedules/specialists/{specialistId:guid}/exceptions/{exceptionId:guid}", "agenda", false, SpecialistOnly),
         new("GET", "/v1/schedules/specialists/{specialistId:guid}/availability", "agenda", false, ClinicRoles, "?dateGmt6=2026-12-02&durationMinutes=30"),
 
         // Billing (16)

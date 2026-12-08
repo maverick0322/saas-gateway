@@ -83,7 +83,7 @@ public sealed class GatewayContractMatrixTests : IAsyncLifetime
     [Fact]
     public void IndependentContractReference_MatchesCatalogOneToOne()
     {
-        Assert.Equal(105, GatewayContractExpectations.All.Count);
+        Assert.Equal(110, GatewayContractExpectations.All.Count);
         var expected = GatewayContractExpectations.All
             .Select(e => $"{e.Cluster}:{e.Method} {e.Template}")
             .OrderBy(x => x, StringComparer.Ordinal)

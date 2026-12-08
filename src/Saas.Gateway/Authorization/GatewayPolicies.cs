@@ -9,6 +9,7 @@ public static class GatewayPolicies
     public const string ClinicAccount = "ClinicAccount";
     public const string ClinicAdmin = "ClinicAdmin";
     public const string SpecialistOnly = "SpecialistOnly";
+    public const string AuxiliaryOnly = "AuxiliaryOnly";
     public const string ClinicalStaff = "ClinicalStaff";
     public const string ClinicAdminOrAuxiliary = "ClinicAdminOrAuxiliary";
     public const string ClinicAdminOrSpecialist = "ClinicAdminOrSpecialist";
@@ -23,6 +24,7 @@ public static class GatewayPolicies
             AddClinicPolicy(options, ClinicAccount, TenantContext.ClinicAdmin, TenantContext.Specialist, TenantContext.Auxiliary);
             AddClinicPolicy(options, ClinicAdmin, TenantContext.ClinicAdmin);
             AddClinicPolicy(options, SpecialistOnly, TenantContext.Specialist);
+            AddClinicPolicy(options, AuxiliaryOnly, TenantContext.Auxiliary);
             AddClinicPolicy(options, ClinicalStaff, TenantContext.Specialist, TenantContext.Auxiliary);
             AddClinicPolicy(options, ClinicAdminOrAuxiliary, TenantContext.ClinicAdmin, TenantContext.Auxiliary);
             AddClinicPolicy(options, ClinicAdminOrSpecialist, TenantContext.ClinicAdmin, TenantContext.Specialist);
