@@ -116,7 +116,24 @@ public static class GatewayRouteCatalog
         new("agenda-specialist-schedule-update", "agenda", "PUT", "/v1/schedules/specialists/{specialistId:guid}", GatewayPolicies.SpecialistOnly, GatewayTrafficProfile.StandardMutation),
         new("agenda-specialist-exceptions-create", "agenda", "POST", "/v1/schedules/specialists/{specialistId:guid}/exceptions", GatewayPolicies.SpecialistOnly, GatewayTrafficProfile.StandardMutation),
         new("agenda-specialist-exceptions-delete", "agenda", "DELETE", "/v1/schedules/specialists/{specialistId:guid}/exceptions/{exceptionId:guid}", GatewayPolicies.SpecialistOnly, GatewayTrafficProfile.StandardMutation),
-        new("agenda-specialist-availability-get", "agenda", "GET", "/v1/schedules/specialists/{specialistId:guid}/availability", GatewayPolicies.ClinicAccount, GatewayTrafficProfile.StandardRead)
+        new("agenda-specialist-availability-get", "agenda", "GET", "/v1/schedules/specialists/{specialistId:guid}/availability", GatewayPolicies.ClinicAccount, GatewayTrafficProfile.StandardRead),
+        new("agenda-consultation-rooms-list", "agenda", "GET", "/v1/consultation-rooms", GatewayPolicies.ClinicAccount, GatewayTrafficProfile.StandardRead),
+        new("agenda-consultation-rooms-create", "agenda", "POST", "/v1/consultation-rooms", GatewayPolicies.ClinicAdmin, GatewayTrafficProfile.StandardMutation),
+        new("agenda-consultation-rooms-update", "agenda", "PUT", "/v1/consultation-rooms/{roomId:guid}", GatewayPolicies.ClinicAdmin, GatewayTrafficProfile.StandardMutation),
+        new("agenda-consultation-rooms-status-update", "agenda", "PATCH", "/v1/consultation-rooms/{roomId:guid}/status", GatewayPolicies.ClinicAdmin, GatewayTrafficProfile.StandardMutation),
+        new("agenda-consultation-room-assignments-list", "agenda", "GET", "/v1/consultation-room-assignments", GatewayPolicies.ClinicAccount, GatewayTrafficProfile.StandardRead),
+        new("agenda-consultation-room-assignments-create", "agenda", "POST", "/v1/consultation-room-assignments", GatewayPolicies.ClinicAdmin, GatewayTrafficProfile.StandardMutation),
+        new("agenda-consultation-room-assignments-delete", "agenda", "DELETE", "/v1/consultation-room-assignments/{assignmentId:guid}", GatewayPolicies.ClinicAdmin, GatewayTrafficProfile.StandardMutation),
+        new("agenda-operating-rooms-list", "agenda", "GET", "/v1/operating-rooms", GatewayPolicies.ClinicAccount, GatewayTrafficProfile.StandardRead),
+        new("agenda-operating-rooms-create", "agenda", "POST", "/v1/operating-rooms", GatewayPolicies.ClinicAdmin, GatewayTrafficProfile.StandardMutation),
+        new("agenda-operating-rooms-update", "agenda", "PUT", "/v1/operating-rooms/{roomId:guid}", GatewayPolicies.ClinicAdmin, GatewayTrafficProfile.StandardMutation),
+        new("agenda-operating-rooms-status-update", "agenda", "PATCH", "/v1/operating-rooms/{roomId:guid}/status", GatewayPolicies.ClinicAdmin, GatewayTrafficProfile.StandardMutation),
+        new("agenda-operating-room-reservations-list", "agenda", "GET", "/v1/operating-room-reservations", GatewayPolicies.ClinicAccount, GatewayTrafficProfile.StandardRead),
+        new("agenda-operating-room-reservations-create", "agenda", "POST", "/v1/operating-room-reservations", GatewayPolicies.ClinicalStaff, GatewayTrafficProfile.StandardMutation),
+        new("agenda-operating-room-reservations-confirm", "agenda", "POST", "/v1/operating-room-reservations/{reservationId:guid}/confirm", GatewayPolicies.ClinicAdmin, GatewayTrafficProfile.StandardMutation),
+        new("agenda-operating-room-reservations-reject", "agenda", "POST", "/v1/operating-room-reservations/{reservationId:guid}/reject", GatewayPolicies.ClinicAdmin, GatewayTrafficProfile.StandardMutation),
+        new("agenda-operating-room-reservations-complete", "agenda", "POST", "/v1/operating-room-reservations/{reservationId:guid}/complete", GatewayPolicies.ClinicAdmin, GatewayTrafficProfile.StandardMutation),
+        new("agenda-operating-room-reservations-cancel", "agenda", "POST", "/v1/operating-room-reservations/{reservationId:guid}/cancel", GatewayPolicies.ClinicAccount, GatewayTrafficProfile.StandardMutation)
     ];
 
     private static readonly GatewayRouteSpec[] BillingRoutes =
@@ -157,7 +174,10 @@ public static class GatewayRouteCatalog
         new("prescription-update", "prescription", "PUT", "/v1/prescriptions/{prescriptionId:guid}", GatewayPolicies.SpecialistOnly, GatewayTrafficProfile.StandardMutation),
         new("prescription-issue", "prescription", "POST", "/v1/prescriptions/{prescriptionId:guid}/issue", GatewayPolicies.SpecialistOnly, GatewayTrafficProfile.StandardMutation),
         new("prescription-cancel", "prescription", "POST", "/v1/prescriptions/{prescriptionId:guid}/cancel", GatewayPolicies.SpecialistOnly, GatewayTrafficProfile.StandardMutation),
-        new("prescription-cancel-and-duplicate", "prescription", "POST", "/v1/prescriptions/{prescriptionId:guid}/cancel-and-duplicate", GatewayPolicies.SpecialistOnly, GatewayTrafficProfile.StandardMutation)
+        new("prescription-cancel-and-duplicate", "prescription", "POST", "/v1/prescriptions/{prescriptionId:guid}/cancel-and-duplicate", GatewayPolicies.SpecialistOnly, GatewayTrafficProfile.StandardMutation),
+        new("prescription-medications-search", "prescription", "GET", "/v1/medications", GatewayPolicies.Authenticated, GatewayTrafficProfile.StandardRead),
+        new("prescription-medications-create", "prescription", "POST", "/v1/medications", GatewayPolicies.PlatformAdmin, GatewayTrafficProfile.StandardMutation),
+        new("prescription-medications-status-update", "prescription", "PATCH", "/v1/medications/{medicationId:guid}/status", GatewayPolicies.PlatformAdmin, GatewayTrafficProfile.StandardMutation)
     ];
 
     private static readonly GatewayRouteSpec[] BiRoutes =

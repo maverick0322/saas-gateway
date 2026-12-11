@@ -22,15 +22,15 @@ public sealed class GatewayRouteCatalogTests
     [Fact]
     public void Catalog_HasExpectedTotalsPerService()
     {
-        Assert.Equal(112, GatewayRouteCatalog.AllRoutes.Count);
+        Assert.Equal(132, GatewayRouteCatalog.AllRoutes.Count);
         Assert.Equal(11, GatewayRouteCatalog.GetRoutesForCluster("identity").Count());
         Assert.Equal(15, GatewayRouteCatalog.GetRoutesForCluster("platform").Count());
         Assert.Equal(41, GatewayRouteCatalog.GetRoutesForCluster("clinical").Count());
-        Assert.Equal(15, GatewayRouteCatalog.GetRoutesForCluster("agenda").Count());
+        Assert.Equal(32, GatewayRouteCatalog.GetRoutesForCluster("agenda").Count());
         Assert.Equal(16, GatewayRouteCatalog.GetRoutesForCluster("billing").Count());
         Assert.Equal(4, GatewayRouteCatalog.GetRoutesForCluster("documents").Count());
         Assert.Equal(2, GatewayRouteCatalog.GetRoutesForCluster("bi").Count());
-        Assert.Equal(8, GatewayRouteCatalog.GetRoutesForCluster("prescription").Count());
+        Assert.Equal(11, GatewayRouteCatalog.GetRoutesForCluster("prescription").Count());
     }
 
     [Fact]
@@ -67,6 +67,7 @@ public sealed class GatewayRouteCatalogTests
     [InlineData("GET", "/v1/bi/aggregates/contracted-capacity")]
     [InlineData("GET", "/v1/metrics/clinic/encounters")]
     [InlineData("GET", "/v1/metrics/clinic/activity")]
+    [InlineData("GET", "/v1/metrics/clinic/operating-rooms")]
     [InlineData("GET", "/v1/metrics/platform/activity")]
     [InlineData("GET", "/v1/metrics/clinic/payments")]
     [InlineData("GET", "/v1/metrics/clinic/cuts")]

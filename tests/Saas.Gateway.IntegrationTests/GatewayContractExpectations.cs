@@ -30,7 +30,10 @@ public sealed record ContractExpectation(
         .Replace("{chargeSheetId:guid}", id.ToString("D"), StringComparison.Ordinal)
         .Replace("{cutId:guid}", id.ToString("D"), StringComparison.Ordinal)
         .Replace("{prescriptionId:guid}", id.ToString("D"), StringComparison.Ordinal)
-        .Replace("{documentId:guid}", id.ToString("D"), StringComparison.Ordinal);
+        .Replace("{documentId:guid}", id.ToString("D"), StringComparison.Ordinal)
+        .Replace("{roomId:guid}", id.ToString("D"), StringComparison.Ordinal)
+        .Replace("{reservationId:guid}", id.ToString("D"), StringComparison.Ordinal)
+        .Replace("{medicationId:guid}", id.ToString("D"), StringComparison.Ordinal);
 }
 
 public static class GatewayContractExpectations
@@ -122,7 +125,7 @@ public static class GatewayContractExpectations
         new("GET", "/v1/encounters/{encounterId:guid}/indications", "clinical", false, SpecialistOnly),
         new("GET", "/v1/clinical-records/{recordId:guid}/timeline", "clinical", false, SpecialistOnly, "?fromDateGmt6=2026-12-01&page=1"),
 
-        // Agenda (15)
+        // Agenda (32)
         new("GET", "/v1/appointments", "agenda", false, ClinicRoles, "?fromDateGmt6=2026-12-01"),
         new("GET", "/v1/appointments/{appointmentId:guid}", "agenda", false, ClinicRoles),
         new("POST", "/v1/appointments", "agenda", false, AuxiliaryOnly, null, "{\"durationMinutes\":30}"),
@@ -138,6 +141,23 @@ public static class GatewayContractExpectations
         new("POST", "/v1/schedules/specialists/{specialistId:guid}/exceptions", "agenda", false, SpecialistOnly, null, "{\"isUnavailable\":true}"),
         new("DELETE", "/v1/schedules/specialists/{specialistId:guid}/exceptions/{exceptionId:guid}", "agenda", false, SpecialistOnly),
         new("GET", "/v1/schedules/specialists/{specialistId:guid}/availability", "agenda", false, ClinicRoles, "?dateGmt6=2026-12-02&durationMinutes=30"),
+        new("GET", "/v1/consultation-rooms", "agenda", false, ClinicRoles),
+        new("POST", "/v1/consultation-rooms", "agenda", false, ClinicAdminOnly, null, "{\"code\":\"CONS-101\",\"name\":\"Consultorio 1\"}"),
+        new("PUT", "/v1/consultation-rooms/{roomId:guid}", "agenda", false, ClinicAdminOnly, null, "{\"code\":\"CONS-101\",\"name\":\"Consultorio 1\"}"),
+        new("PATCH", "/v1/consultation-rooms/{roomId:guid}/status", "agenda", false, ClinicAdminOnly, null, "{\"active\":true}"),
+        new("GET", "/v1/consultation-room-assignments", "agenda", false, ClinicRoles),
+        new("POST", "/v1/consultation-room-assignments", "agenda", false, ClinicAdminOnly, null, "{\"dailyStartTime\":\"07:00\",\"dailyEndTime\":\"14:00\"}"),
+        new("DELETE", "/v1/consultation-room-assignments/{assignmentId:guid}", "agenda", false, ClinicAdminOnly),
+        new("GET", "/v1/operating-rooms", "agenda", false, ClinicRoles),
+        new("POST", "/v1/operating-rooms", "agenda", false, ClinicAdminOnly, null, "{\"code\":\"QUIR-01\",\"name\":\"Quirofano 1\"}"),
+        new("PUT", "/v1/operating-rooms/{roomId:guid}", "agenda", false, ClinicAdminOnly, null, "{\"code\":\"QUIR-01\",\"name\":\"Quirofano 1\"}"),
+        new("PATCH", "/v1/operating-rooms/{roomId:guid}/status", "agenda", false, ClinicAdminOnly, null, "{\"active\":true}"),
+        new("GET", "/v1/operating-room-reservations", "agenda", false, ClinicRoles),
+        new("POST", "/v1/operating-room-reservations", "agenda", false, ClinicalStaff, null, "{\"durationMinutes\":90,\"purpose\":\"Cirugia\"}"),
+        new("POST", "/v1/operating-room-reservations/{reservationId:guid}/confirm", "agenda", false, ClinicAdminOnly, null, "{}"),
+        new("POST", "/v1/operating-room-reservations/{reservationId:guid}/reject", "agenda", false, ClinicAdminOnly, null, "{\"note\":\"Ocupado\"}"),
+        new("POST", "/v1/operating-room-reservations/{reservationId:guid}/complete", "agenda", false, ClinicAdminOnly, null, "{}"),
+        new("POST", "/v1/operating-room-reservations/{reservationId:guid}/cancel", "agenda", false, ClinicRoles, null, "{}"),
 
         // Billing (16)
         new("GET", "/v1/catalog/concepts", "billing", false, ClinicRoles),
@@ -163,7 +183,7 @@ public static class GatewayContractExpectations
         new("POST", "/v1/documents", "documents", false, SpecialistOnly, null, "{\"synthetic\":\"multipart-or-json\"}"),
         new("GET", "/v1/documents/{documentId:guid}/content", "documents", false, ClinicalStaff),
 
-        // Prescription (8)
+        // Prescription (11)
         new("GET", "/v1/prescriptions", "prescription", false, SpecialistOnly),
         new("GET", "/v1/prescriptions/{prescriptionId:guid}", "prescription", false, SpecialistOnly),
         new("GET", "/v1/prescriptions/{prescriptionId:guid}/html", "prescription", false, SpecialistOnly),
@@ -172,6 +192,9 @@ public static class GatewayContractExpectations
         new("POST", "/v1/prescriptions/{prescriptionId:guid}/issue", "prescription", false, SpecialistOnly, null, "{}"),
         new("POST", "/v1/prescriptions/{prescriptionId:guid}/cancel", "prescription", false, SpecialistOnly, null, "{}"),
         new("POST", "/v1/prescriptions/{prescriptionId:guid}/cancel-and-duplicate", "prescription", false, SpecialistOnly, null, "{}"),
+        new("GET", "/v1/medications", "prescription", false, AllRoles, "?q=para"),
+        new("POST", "/v1/medications", "prescription", false, SuperAdminOnly, null, "{\"genericName\":\"Ibuprofeno\"}"),
+        new("PATCH", "/v1/medications/{medicationId:guid}/status", "prescription", false, SuperAdminOnly, null, "{\"active\":false}"),
 
         // Business Intelligence (2)
         new("GET", "/v1/bi/platform/dashboard", "bi", false, SuperAdminOnly, "?fromDateGmt6=2026-11-01&toDateGmt6=2026-11-30"),
